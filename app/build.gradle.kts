@@ -1,3 +1,5 @@
+val agAiBackendUrl = providers.gradleProperty("AG_AI_BACKEND_URL").orNull.orEmpty()
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -13,8 +15,9 @@ android {
         versionCode = 2
         versionName = "0.7.0"
         ndk { abiFilters += listOf("arm64-v8a") }
+        buildConfigField("String", "AI_BACKEND_URL", "\"${agAiBackendUrl.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
     }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
