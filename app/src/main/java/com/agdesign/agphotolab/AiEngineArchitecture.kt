@@ -65,7 +65,7 @@ internal object AiEngineRouter {
  * - image: JPEG
  * - effect: effect identifier/name
  * - strength: decimal 0..1
- * The gateway returns the processed image bytes (image/*).
+ * The gateway returns the processed image bytes with an image MIME content type.
  *
  * The gateway is intentionally a separate service: provider API keys must never ship
  * inside an APK, Windows executable or iOS app.
