@@ -54,6 +54,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,6 +69,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 
 private data class ColorLook(
     val name: String,
@@ -106,6 +108,10 @@ private fun PhotoLabHome() {
     var selectedUri by remember { mutableStateOf<Uri?>(null) }
     var selectedKind by remember { mutableStateOf("Ainda não há mídia selecionada") }
     var previewBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var aiProcessedBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var aiProcessing by remember { mutableStateOf(false) }
+    var aiStatus by remember { mutableStateOf("Selecione uma foto para usar a segmentação por IA.") }
+    val aiScope = rememberCoroutineScope()
     var manualRotation by rememberSaveable { mutableStateOf(0) }
     var flipHorizontal by rememberSaveable { mutableStateOf(false) }
     var flipVertical by rememberSaveable { mutableStateOf(false) }
@@ -137,6 +143,7 @@ private fun PhotoLabHome() {
     ) { uri ->
         if (uri != null) {
             selectedUri = uri
+            aiProcessedBitmap = null
             selectedKind = "Foto selecionada"
             manualRotation = 0; flipHorizontal = false; flipVertical = false
             selectedLook = "Original"
@@ -147,6 +154,7 @@ private fun PhotoLabHome() {
     ) { uri ->
         if (uri != null) {
             selectedUri = uri
+            aiProcessedBitmap = null
             selectedKind = "Vídeo selecionado"
             manualRotation = 0; flipHorizontal = false; flipVertical = false
             selectedLook = "Original"
@@ -158,6 +166,7 @@ private fun PhotoLabHome() {
     ) { uri ->
         if (uri != null) {
             selectedUri = uri
+            aiProcessedBitmap = null
             val mime = context.contentResolver.getType(uri).orEmpty()
             selectedKind = if (mime.startsWith("video/")) "Vídeo selecionado" else "Foto selecionada"
             manualRotation = 0; flipHorizontal = false; flipVertical = false
@@ -244,6 +253,7 @@ private fun PhotoLabHome() {
     var lightingExpanded by rememberSaveable { mutableStateOf(true) }
     var colorExpanded by rememberSaveable { mutableStateOf(true) }
     var lutExpanded by rememberSaveable { mutableStateOf(false) }
+    var videoLooksExpanded by rememberSaveable { mutableStateOf(true) }
     var curvesExpanded by rememberSaveable { mutableStateOf(false) }
     var masksExpanded by rememberSaveable { mutableStateOf(false) }
     var aiExpanded by rememberSaveable { mutableStateOf(false) }
@@ -309,7 +319,7 @@ private fun PhotoLabHome() {
         ) {
             if (previewBitmap != null) {
                 Image(
-                    bitmap = (maskedPreviewBitmap ?: lutPreviewBitmap ?: previewBitmap)!!.asImageBitmap(),
+                    bitmap = (aiProcessedBitmap ?: maskedPreviewBitmap ?: lutPreviewBitmap ?: previewBitmap)!!.asImageBitmap(),
                     contentDescription = "Pré-visualização da mídia selecionada",
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Fit,
@@ -435,16 +445,7 @@ private fun PhotoLabHome() {
                     }) { Text("Redefinir ajustes", color = Color(0xFFB7F36B)) }
                 }
             }
-            AccordionSection("LUTs", "Importar, aplicar e criar visual personalizado", lutExpanded, { lutExpanded = !lutExpanded }) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    Button(onClick = { lutPicker.launch(arrayOf("*/*")) }, modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF30343C), contentColor = Color.White)) { Text("Importar .CUBE", fontSize = 11.sp) }
-                    Button(onClick = { lutSaver.launch("AG-PhotoLab-${selectedLook.replace(" ", "-")}.cube") }, modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB7F36B), contentColor = Color(0xFF101114))) { Text("Criar / Exportar", fontSize = 11.sp) }
-                }
-                Text(lutStatus, color = Color(0xFF858A94), fontSize = 10.sp)
-                Text("Também é possível criar um LUT por referência na ferramenta LUT IA.", color = Color(0xFF858A94), fontSize = 10.sp)
-                androidx.compose.material3.HorizontalDivider(color = Color(0xFF343943))
+            AccordionSection("AG VIDEO LOOKS", "22 looks exclusivos • prévias animadas", videoLooksExpanded, { videoLooksExpanded = !videoLooksExpanded }) {
                 if (selectedKind == "Vídeo selecionado") {
                     VideoLutLibraryPanel(source = previewBitmap, selectedName = selectedVideoLook) { preset ->
                         selectedVideoLook = preset.name
@@ -458,10 +459,22 @@ private fun PhotoLabHome() {
                         tint = preset.tint
                         lutStatus = "Look de vídeo ativo na prévia: ${preset.name}"
                     }
-                    Text("O look selecionado ajusta a prévia do vídeo. A aplicação e exportação do vídeo completo será conectada ao módulo de renderização de vídeo.", color = Color(0xFF858A94), fontSize = 10.sp)
+                    Text("As miniaturas têm animação de demonstração. A aplicação quadro a quadro e a exportação do vídeo completo ainda precisam do renderizador de vídeo.", color = Color(0xFF858A94), fontSize = 10.sp)
                 } else {
-                    Text("Biblioteca AG VIDEO LOOKS: selecione um vídeo para visualizar os 22 looks exclusivos e animados.", color = Color(0xFFB7F36B), fontSize = 10.sp)
+                    Text("Selecione um vídeo para abrir os 22 looks autorais com prévias animadas. Esta biblioteca é exclusiva para vídeo.", color = Color(0xFFB7F36B), fontSize = 11.sp)
                 }
+            }
+            AccordionSection("LUTs", "Importar, aplicar e criar visual personalizado", lutExpanded, { lutExpanded = !lutExpanded }) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    Button(onClick = { lutPicker.launch(arrayOf("*/*")) }, modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF30343C), contentColor = Color.White)) { Text("Importar .CUBE", fontSize = 11.sp) }
+                    Button(onClick = { lutSaver.launch("AG-PhotoLab-${selectedLook.replace(" ", "-")}.cube") }, modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB7F36B), contentColor = Color(0xFF101114))) { Text("Criar / Exportar", fontSize = 11.sp) }
+                }
+                Text(lutStatus, color = Color(0xFF858A94), fontSize = 10.sp)
+                Text("Também é possível criar um LUT por referência na ferramenta LUT IA.", color = Color(0xFF858A94), fontSize = 10.sp)
+                androidx.compose.material3.HorizontalDivider(color = Color(0xFF343943))
+                Text("Os looks de vídeo agora ficam na seção AG VIDEO LOOKS, separada e fácil de encontrar.", color = Color(0xFF858A94), fontSize = 10.sp)
             }
             AccordionSection("MÁSCARAS", "Seleção localizada e ferramentas de pincel", masksExpanded, { masksExpanded = !masksExpanded }) {
                 Text("TIPO DE MÁSCARA", color = Color(0xFFB7F36B), fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -487,17 +500,40 @@ private fun PhotoLabHome() {
                 Text(if (selectedKind == "Foto selecionada") "Máscara ativa: $selectedMask • desenhe diretamente na prévia acima." else "Abra uma foto para usar as máscaras. Vídeos ainda não recebem máscaras nesta versão.", color = Color(0xFF858A94), fontSize = 10.sp)
                 Text("Seleção automática de assunto, céu e fundo será adicionada quando o motor de segmentação estiver integrado.", color = Color(0xFF858A94), fontSize = 10.sp)
             }
-            AccordionSection("FERRAMENTAS DE IA", "Seleções inteligentes e céu", aiExpanded, { aiExpanded = !aiExpanded }) {
-                AiEffectsStudio(onBack = {}, sourceBitmap = previewBitmap, embedded = true)
-                listOf("Selecionar assunto", "Selecionar céu", "Substituir céu", "Remover fundo").forEach { option ->
-                    val active = selectedAiTool == option
-                    TextButton(onClick = { selectedAiTool = option }, modifier = Modifier.fillMaxWidth()
-                        .background(if (active) Color(0xFF303A28) else Color(0xFF252830), RoundedCornerShape(9.dp))) {
-                        Text(option, color = if (active) Color(0xFFB7F36B) else Color.White, fontSize = 11.sp)
+            AccordionSection("FERRAMENTAS DE IA", "Segmentação real de pessoas e efeitos inteligentes", aiExpanded, { aiExpanded = !aiExpanded }) {
+                AiEffectsStudio(
+                    onBack = {},
+                    sourceBitmap = previewBitmap,
+                    embedded = true,
+                    onApplyEffect = { effect, strength ->
+                        if (selectedKind != "Foto selecionada" || previewBitmap == null) {
+                            aiStatus = "Selecione uma foto antes de executar este efeito."
+                        } else {
+                            aiScope.launch {
+                                aiProcessing = true
+                                aiStatus = "A IA está identificando a pessoa e separando o fundo..."
+                                try {
+                                    val result = applyPersonSegmentationEffect(context, previewBitmap!!, effect, strength)
+                                    aiProcessedBitmap = result
+                                    aiStatus = "Concluído: $effect. A prévia já mostra o resultado."
+                                } catch (error: Exception) {
+                                    aiStatus = "Não foi possível processar: ${error.message ?: "tente outra foto"}"
+                                } finally {
+                                    aiProcessing = false
+                                }
+                            }
+                        }
                     }
+                )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (aiProcessing) androidx.compose.material3.CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp), color = Color(0xFFB7F36B), strokeWidth = 2.dp
+                    )
+                    Text(aiStatus, color = if (aiProcessing) Color(0xFFB7F36B) else Color(0xFF858A94), fontSize = 10.sp)
                 }
-                Text("Ferramenta escolhida: $selectedAiTool", color = Color.White, fontSize = 11.sp)
-                Text("O processamento de IA para reconhecer pessoas, separar o céu e gerar um novo céu será integrado em uma etapa própria. Não vou apresentar esses botões como funcionais antes de conectar o modelo de segmentação.", color = Color(0xFF858A94), fontSize = 10.sp)
+                TextButton(onClick = { aiProcessedBitmap = null; aiStatus = "Prévia original restaurada." }) {
+                    Text("Restaurar foto original", color = Color(0xFFB7F36B))
+                }
             }
             Text("Prévia de edição. A exportação final em resolução total de fotos e vídeos será implementada em uma etapa posterior.", color = Color(0xFF858A94), fontSize = 10.sp)
         }
