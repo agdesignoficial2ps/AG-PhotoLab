@@ -190,19 +190,19 @@ fun AiEffectsStudio(onBack: () -> Unit, sourceBitmap: Bitmap? = null, embedded: 
                     Text("${(strength * 100).toInt()}%", color = AiLime, fontSize = 11.sp, modifier = Modifier.weight(1f))
                     TextButton(onClick = { strength = 0.65f; applied = false }) { Text("Redefinir", color = AiLime) }
                 }
-                val realPersonEffect = !videoFolder && selectedEffect in listOf("Remover fundo", "Desfoque de fundo", "Trocar fundo")
-                val canRunEffect = realPersonEffect || (!videoFolder && cloudAvailable)
+                val localEffect = !videoFolder && selectedEffect in listOf("Remover fundo", "Desfoque de fundo", "Trocar fundo", "Redução de ruído", "Nitidez inteligente", "Color grade inteligente", "Luz de estúdio")
+                val canRunEffect = localEffect || (!videoFolder && cloudAvailable)
                 Button(
                     onClick = { applied = true; onApplyEffect(selectedEffect, strength) },
                     enabled = canRunEffect,
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(containerColor = AiLime, contentColor = Color(0xFF101114), disabledContainerColor = Color(0xFF343943), disabledContentColor = AiMuted)
                 ) {
-                    Text(if (applied) "Executado na foto" else if (realPersonEffect) "Executar IA local" else if (cloudAvailable && !videoFolder) "Executar IA online" else "Motor ainda não integrado")
+                    Text(if (applied) "Executado na foto" else if (localEffect) "Executar processamento local" else if (cloudAvailable && !videoFolder) "Executar IA online" else "Motor ainda não integrado")
                 }
                 Text(
-                    if (realPersonEffect)
-                        "Este recurso usa segmentação real de pessoas no aparelho. Trocar fundo usa um cenário azul em degradê nesta primeira versão. A precisão depende da foto e da iluminação."
+                    if (localEffect)
+                        "Este efeito é processado no próprio aparelho, sem assinatura ou chave de API. A segmentação de pessoas usa ML Kit; redução de ruído, nitidez, luz e cor usam processamento local de imagem."
                     else if (cloudAvailable && !videoFolder)
                         "Este efeito será enviado ao servidor seguro do AG-PhotoLab para processamento generativo. O servidor configurado precisa oferecer este efeito."
                     else if (selectedEffect.contains("céu", true))
@@ -216,7 +216,7 @@ fun AiEffectsStudio(onBack: () -> Unit, sourceBitmap: Bitmap? = null, embedded: 
             }
         }
         Text(
-            "SEGMENTAÇÃO REAL DISPONÍVEL PARA FOTO: remover fundo, desfocar fundo e trocar por cenário azul em degradê. Efeitos de céu, remoção de objetos e ferramentas de vídeo exigem motores próprios e permanecem identificados como não integrados.",
+            "RECURSOS LOCAIS DISPONÍVEIS: remover fundo, desfocar fundo, trocar por degradê, redução de ruído, nitidez inteligente, color grade e luz de estúdio. Troca de céu, remoção de objetos/pessoas e IA de vídeo ainda precisam de modelos específicos.",
             color = AiMuted, fontSize = 10.sp
         )
     }
