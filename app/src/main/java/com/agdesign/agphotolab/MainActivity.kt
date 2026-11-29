@@ -201,7 +201,14 @@ private fun PhotoLabHome() {
         val source = lutPreviewBitmap ?: previewBitmap
         maskedPreviewBitmap = if (source != null && (currentMaskPoints.isNotEmpty() || (maskStart != null && maskEnd != null))) {
             withContext(Dispatchers.Default) {
-                runCatching { applyLocalMask(source, selectedMask, currentMaskPoints, maskStart, maskEnd, brushSize, localMaskExposure, localMaskSaturation) }.getOrNull()
+                runCatching {
+                    val longest = maxOf(source.width, source.height)
+                    val working = if (longest > 1400) {
+                        val ratio = 1400f / longest
+                        Bitmap.createScaledBitmap(source, (source.width * ratio).toInt().coerceAtLeast(1), (source.height * ratio).toInt().coerceAtLeast(1), true)
+                    } else source
+                    applyLocalMask(working, selectedMask, currentMaskPoints, maskStart, maskEnd, brushSize, localMaskExposure, localMaskSaturation)
+                }.getOrNull()
             }
         } else null
     }
