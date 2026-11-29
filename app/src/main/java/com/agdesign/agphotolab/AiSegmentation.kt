@@ -1,0 +1,136 @@
+package com.agdesign.agphotolab
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Color
+import com.google.android.gms.tasks.Tasks
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.segmentation.Segmentation
+import com.google.mlkit.vision.segmentation.selfie.SelfieSegmenterOptions
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.util.concurrent.TimeUnit
+
+/**
+ * Real on-device person segmentation. The bundled ML Kit model identifies people,
+ * not arbitrary objects or sky regions.
+ */
+internal suspend fun applyPersonSegmentationEffect(
+    context: Context,
+    source: Bitmap,
+    effectName: String,
+    strength: Float
+): Bitmap = withContext(Dispatchers.IO) {
+    require(source.width >= 256 && source.height >= 256) {
+        "A foto precisa ter pelo menos 256 × 256 pixels."
+    }
+    val maxSide = 1200
+    val scale = minOf(1f, maxSide.toFloat() / maxOf(source.width, source.height))
+    val inputBitmap = if (scale < 1f) {
+        Bitmap.createScaledBitmap(
+            source,
+            (source.width * scale).toInt().coerceAtLeast(256),
+            (source.height * scale).toInt().coerceAtLeast(256),
+            true
+        )
+    } else source
+
+    val options = SelfieSegmenterOptions.Builder()
+        .setDetectorMode(SelfieSegmenterOptions.SINGLE_IMAGE_MODE)
+        .build()
+    val segmenter = Segmentation.getClient(options)
+    try {
+        val image = InputImage.fromBitmap(inputBitmap, 0)
+        val mask = Tasks.await(segmenter.process(image), 60, TimeUnit.SECONDS)
+        val maskWidth = mask.width
+        val maskHeight = mask.height
+        val buffer = mask.buffer
+        buffer.rewind()
+        val confidence = FloatArray(maskWidth * maskHeight)
+        for (i in confidence.indices) confidence[i] = buffer.float.coerceIn(0f, 1f)
+
+        val width = inputBitmap.width
+        val height = inputBitmap.height
+        val original = IntArray(width * height)
+        inputBitmap.getPixels(original, 0, width, 0, 0, width, height)
+
+        val isRemove = effectName.contains("remover fundo", true)
+        val isBlur = effectName.contains("desfoque de fundo", true)
+        val output = IntArray(original.size)
+        val blurred = if (isBlur) boxBlur(original, width, height, 7) else null
+        val amount = strength.coerceIn(0f, 1f)
+
+        for (y in 0 until height) {
+            val my = (y.toFloat() * maskHeight / height).toInt().coerceIn(0, maskHeight - 1)
+            for (x in 0 until width) {
+                val mx = (x.toFloat() * maskWidth / width).toInt().coerceIn(0, maskWidth - 1)
+                val i = y * width + x
+                val person = confidence[my * maskWidth + mx]
+                val alpha = ((person - 0.35f) / 0.45f).coerceIn(0f, 1f)
+                output[i] = when {
+                    isRemove -> {
+                        val a = (alpha * 255f).toInt()
+                        (a shl 24) or (original[i] and 0x00FFFFFF)
+                    }
+                    isBlur -> blend(original[i], blurred!![i], alpha * amount)
+                    else -> original[i]
+                }
+            }
+        }
+        val result = Bitmap.createBitmap(width, height, if (isRemove) Bitmap.Config.ARGB_8888 else Bitmap.Config.ARGB_8888)
+        result.setPixels(output, 0, width, 0, 0, width, height)
+        result
+    } finally {
+        segmenter.close()
+        if (inputBitmap !== source && !inputBitmap.isRecycled) inputBitmap.recycle()
+    }
+}
+
+private fun blend(foreground: Int, background: Int, backgroundAmount: Float): Int {
+    val t = backgroundAmount.coerceIn(0f, 1f)
+    val a = Color.alpha(foreground)
+    val r = (Color.red(foreground) * (1f - t) + Color.red(background) * t).toInt()
+    val g = (Color.green(foreground) * (1f - t) + Color.green(background) * t).toInt()
+    val b = (Color.blue(foreground) * (1f - t) + Color.blue(background) * t).toInt()
+    return Color.argb(a, r, g, b)
+}
+
+private fun boxBlur(input: IntArray, width: Int, height: Int, radius: Int): IntArray {
+    val horizontal = IntArray(input.size)
+    val output = IntArray(input.size)
+    for (y in 0 until height) {
+        var sr = 0L; var sg = 0L; var sb = 0L; var count = 0
+        for (x in -radius..radius) {
+            val c = input[y * width + x.coerceIn(0, width - 1)]
+            sr += Color.red(c); sg += Color.green(c); sb += Color.blue(c); count++
+        }
+        for (x in 0 until width) {
+            horizontal[y * width + x] = Color.rgb((sr / count).toInt(), (sg / count).toInt(), (sb / count).toInt())
+            val removeX = (x - radius).coerceIn(0, width - 1)
+            val addX = (x + radius + 1).coerceIn(0, width - 1)
+            val remove = input[y * width + removeX]
+            val add = input[y * width + addX]
+            sr += Color.red(add) - Color.red(remove)
+            sg += Color.green(add) - Color.green(remove)
+            sb += Color.blue(add) - Color.blue(remove)
+        }
+    }
+    for (x in 0 until width) {
+        var sr = 0L; var sg = 0L; var sb = 0L; var count = 0
+        for (y in -radius..radius) {
+            val c = horizontal[y.coerceIn(0, height - 1) * width + x]
+            sr += Color.red(c); sg += Color.green(c); sb += Color.blue(c); count++
+        }
+        for (y in 0 until height) {
+            output[y * width + x] = Color.rgb((sr / count).toInt(), (sg / count).toInt(), (sb / count).toInt())
+            val removeY = (y - radius).coerceIn(0, height - 1)
+            val addY = (y + radius + 1).coerceIn(0, height - 1)
+            val remove = horizontal[removeY * width + x]
+            val add = horizontal[addY * width + x]
+            sr += Color.red(add) - Color.red(remove)
+            sg += Color.green(add) - Color.green(remove)
+            sb += Color.blue(add) - Color.blue(remove)
+        }
+    }
+    return output
+}
