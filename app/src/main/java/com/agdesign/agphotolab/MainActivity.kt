@@ -1132,7 +1132,7 @@ private fun applyPhotoFinishing(
     val dehazeAmount = dehaze.coerceIn(-100f, 100f) / 100f
     val vignetteAmount = vignette.coerceIn(-100f, 100f) / 100f
     val grainAmount = grain.coerceIn(0f, 100f) / 100f
-    val glow = (glowIntensity + glowFluorescence * 0.35f + glowIrradiation * 0.25f).coerceIn(0f, 160f) / 100f
+    val glow = (glowIntensity + glowFluorescence * 0.35f + glowIrradiation * 0.25f + glowMotion * 0.15f).coerceIn(0f, 160f) / 100f
     if (sharp == 0f && denoise == 0f && chromaDenoise == 0f && textureAmount == 0f &&
         clarityAmount == 0f && dehazeAmount == 0f && vignetteAmount == 0f && grainAmount == 0f &&
         glow == 0f && glowDiffusion == 0f && glowMotion == 0f) return source
