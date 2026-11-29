@@ -247,6 +247,7 @@ private fun PhotoLabHome() {
 
 
     var showReferenceLut by rememberSaveable { mutableStateOf(false) }
+    var showAiEffects by rememberSaveable { mutableStateOf(false) }
     var layoutMode by rememberSaveable { mutableStateOf("Clássico") }
     var customOrder by rememberSaveable { mutableStateOf(listOf("Preview", "Ferramentas", "Ajustes")) }
 
@@ -423,6 +424,7 @@ private fun PhotoLabHome() {
                 Text("Seleção automática de assunto, céu e fundo será adicionada quando o motor de segmentação estiver integrado.", color = Color(0xFF858A94), fontSize = 10.sp)
             }
             AccordionSection("FERRAMENTAS DE IA", "Seleções inteligentes e céu", aiExpanded, { aiExpanded = !aiExpanded }) {
+                Button(onClick = { showAiEffects = true }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB7F36B), contentColor = Color(0xFF101114))) { Text("Abrir biblioteca • 15 efeitos para foto e 15 para vídeo", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
                 listOf("Selecionar assunto", "Selecionar céu", "Substituir céu", "Remover fundo").forEach { option ->
                     val active = selectedAiTool == option
                     TextButton(onClick = { selectedAiTool = option }, modifier = Modifier.fillMaxWidth()
@@ -439,6 +441,8 @@ private fun PhotoLabHome() {
 
     if (showReferenceLut) {
         ReferenceLutStudio(onBack = { showReferenceLut = false })
+    } else if (showAiEffects) {
+        AiEffectsStudio(onBack = { showAiEffects = false })
     } else {
     Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF101114)) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
