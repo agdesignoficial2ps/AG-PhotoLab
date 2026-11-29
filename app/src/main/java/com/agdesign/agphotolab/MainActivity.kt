@@ -182,8 +182,8 @@ private fun PhotoLabHome() {
     var maskStart by remember { mutableStateOf<Offset?>(null) }
     var maskEnd by remember { mutableStateOf<Offset?>(null) }
     var brushSize by rememberSaveable { mutableFloatStateOf(0.045f) }
-    var localMaskExposure by rememberSaveable { mutableFloatStateOf(0.7f) }
-    var localMaskSaturation by rememberSaveable { mutableFloatStateOf(1.15f) }
+    var localMaskExposure by rememberSaveable { mutableFloatStateOf(0f) }
+    var localMaskSaturation by rememberSaveable { mutableFloatStateOf(1f) }
     var localMaskContrast by rememberSaveable { mutableFloatStateOf(1f) }
     var localMaskTemperature by rememberSaveable { mutableFloatStateOf(0f) }
     var maskedPreviewBitmap by remember { mutableStateOf<Bitmap?>(null) }
