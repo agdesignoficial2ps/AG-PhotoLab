@@ -140,3 +140,83 @@ private fun boxBlur(input: IntArray, width: Int, height: Int, radius: Int): IntA
     }
     return output
 }
+
+
+/**
+ * Local image-processing effects. They run on the device and do not require a paid API.
+ * These are deterministic enhancement algorithms, not generative AI models.
+ */
+internal suspend fun applyLocalAiPhotoEffect(
+    context: Context,
+    source: Bitmap,
+    effectName: String,
+    strength: Float
+): Bitmap = withContext(Dispatchers.Default) {
+    if (effectName in setOf("Remover fundo", "Desfoque de fundo", "Trocar fundo")) {
+        return@withContext applyPersonSegmentationEffect(context, source, effectName, strength)
+    }
+    val amount = strength.coerceIn(0f, 1f)
+    val width = source.width
+    val height = source.height
+    val input = IntArray(width * height)
+    source.getPixels(input, 0, width, 0, 0, width, height)
+    val blurred = when (effectName) {
+        "Redução de ruído", "Nitidez inteligente" -> boxBlur(input, width, height, if (effectName == "Redução de ruído") 1 else 2)
+        else -> null
+    }
+    val output = IntArray(input.size)
+    when (effectName) {
+        "Redução de ruído" -> {
+            for (i in input.indices) output[i] = blend(input[i], blurred!![i], amount * 0.58f)
+        }
+        "Nitidez inteligente" -> {
+            for (i in input.indices) {
+                val original = input[i]
+                val soft = blurred!![i]
+                fun sharpen(a: Int, b: Int) = (a + (a - b) * amount * 1.35f).toInt().coerceIn(0, 255)
+                output[i] = Color.argb(
+                    Color.alpha(original),
+                    sharpen(Color.red(original), Color.red(soft)),
+                    sharpen(Color.green(original), Color.green(soft)),
+                    sharpen(Color.blue(original), Color.blue(soft))
+                )
+            }
+        }
+        "Color grade inteligente" -> {
+            val min = intArrayOf(255, 255, 255)
+            val max = intArrayOf(0, 0, 0)
+            for (pixel in input) {
+                val channels = intArrayOf(Color.red(pixel), Color.green(pixel), Color.blue(pixel))
+                for (c in 0..2) { min[c] = minOf(min[c], channels[c]); max[c] = maxOf(max[c], channels[c]) }
+            }
+            for (i in input.indices) {
+                val p = input[i]
+                fun grade(value: Int, c: Int): Int {
+                    val range = (max[c] - min[c]).coerceAtLeast(1)
+                    val stretched = ((value - min[c]) * 255f / range).coerceIn(0f, 255f)
+                    return (value + (stretched - value) * amount * 0.62f).toInt().coerceIn(0, 255)
+                }
+                output[i] = Color.argb(Color.alpha(p), grade(Color.red(p), 0), grade(Color.green(p), 1), grade(Color.blue(p), 2))
+            }
+        }
+        "Luz de estúdio" -> {
+            val cx = width * 0.5f
+            val cy = height * 0.38f
+            val maxDistance = kotlin.math.sqrt(cx * cx + (height - cy) * (height - cy)).coerceAtLeast(1f)
+            for (y in 0 until height) for (x in 0 until width) {
+                val i = y * width + x
+                val dx = (x - cx) / maxDistance
+                val dy = (y - cy) / maxDistance
+                val falloff = (1f - kotlin.math.sqrt(dx * dx + dy * dy)).coerceIn(0f, 1f)
+                val lift = falloff * amount * 34f
+                val p = input[i]
+                output[i] = Color.argb(Color.alpha(p),
+                    (Color.red(p) + lift).toInt().coerceIn(0, 255),
+                    (Color.green(p) + lift).toInt().coerceIn(0, 255),
+                    (Color.blue(p) + lift).toInt().coerceIn(0, 255))
+            }
+        }
+        else -> throw IllegalArgumentException("Este efeito ainda não possui processamento local.")
+    }
+    Bitmap.createBitmap(output, width, height, Bitmap.Config.ARGB_8888)
+}
