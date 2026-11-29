@@ -246,14 +246,6 @@ private fun PhotoLabHome() {
                 Button(onClick = { videoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)) },
                     modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF30343C), contentColor = Color.White)) { Text("Abrir vídeo") }
             }
-            Text("FERRAMENTAS LUT 3D", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                Button(onClick = { lutPicker.launch(arrayOf("*/*")) }, modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF30343C), contentColor = Color.White)) { Text("Importar .cube", fontSize = 11.sp) }
-                Button(onClick = { lutSaver.launch("AG-PhotoLab-${selectedLook.replace(" ", "-")}.cube") }, modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB7F36B), contentColor = Color(0xFF101114))) { Text("Exportar .cube", fontSize = 11.sp) }
-            }
-            Text(lutStatus, color = Color(0xFF858A94), fontSize = 10.sp)
         }
     }
 
@@ -292,14 +284,69 @@ private fun PhotoLabHome() {
         }
     }
 
+    var lightingExpanded by rememberSaveable { mutableStateOf(true) }
+    var colorExpanded by rememberSaveable { mutableStateOf(true) }
+    var lutExpanded by rememberSaveable { mutableStateOf(false) }
+    var masksExpanded by rememberSaveable { mutableStateOf(false) }
+    var aiExpanded by rememberSaveable { mutableStateOf(false) }
+    var selectedMask by rememberSaveable { mutableStateOf("Pincel") }
+    var selectedAiTool by rememberSaveable { mutableStateOf("Selecionar assunto") }
+
     @Composable
     fun toolsPanel(modifier: Modifier = Modifier) {
-        Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             mediaPanel()
-            looksPanel()
-            adjustmentsPanel()
-            Text("LUT 3D .cube: importação, aplicação na prévia e exportação de LUT 33³. Exportação final em resolução total será uma próxima etapa.",
-                color = Color(0xFF858A94), fontSize = 10.sp)
+            AccordionSection("ILUMINAÇÃO", "Exposição e contraste", lightingExpanded, { lightingExpanded = !lightingExpanded }) {
+                AdjustmentRow("Exposição", exposure, -2f..2f, { exposure = it; selectedLook = "Personalizado" }, "%.1f")
+                AdjustmentRow("Contraste", contrast, 0f..2f, { contrast = it; selectedLook = "Personalizado" }, "%.2f")
+            }
+            AccordionSection("COR", "Temperatura, matiz e intensidade", colorExpanded, { colorExpanded = !colorExpanded }) {
+                looksPanel()
+                AdjustmentRow("Saturação", saturation, 0f..2f, { saturation = it; selectedLook = "Personalizado" }, "%.2f")
+                AdjustmentRow("Temperatura", temperature, -100f..100f, { temperature = it; selectedLook = "Personalizado" }, "%.0f")
+                AdjustmentRow("Matiz", tint, -100f..100f, { tint = it; selectedLook = "Personalizado" }, "%.0f")
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = { applyLook(professionalLooks.first()) }) { Text("Redefinir ajustes", color = Color(0xFFB7F36B)) }
+                }
+            }
+            AccordionSection("LUTs", "Importar, aplicar e criar visual personalizado", lutExpanded, { lutExpanded = !lutExpanded }) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    Button(onClick = { lutPicker.launch(arrayOf("*/*")) }, modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF30343C), contentColor = Color.White)) { Text("Importar .CUBE", fontSize = 11.sp) }
+                    Button(onClick = { lutSaver.launch("AG-PhotoLab-${selectedLook.replace(" ", "-")}.cube") }, modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB7F36B), contentColor = Color(0xFF101114))) { Text("Criar / Exportar", fontSize = 11.sp) }
+                }
+                Text(lutStatus, color = Color(0xFF858A94), fontSize = 10.sp)
+                Text("Também é possível criar um LUT por referência na ferramenta LUT IA.", color = Color(0xFF858A94), fontSize = 10.sp)
+            }
+            AccordionSection("MÁSCARAS", "Seleção localizada e ferramentas de pincel", masksExpanded, { masksExpanded = !masksExpanded }) {
+                Text("TIPO DE MÁSCARA", color = Color(0xFFB7F36B), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                listOf("Selecionar assunto", "Selecionar céu", "Fundo", "Pincel", "Linear", "Radial").chunked(2).forEach { pair ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                        pair.forEach { option ->
+                            val active = selectedMask == option
+                            TextButton(onClick = { selectedMask = option }, modifier = Modifier.weight(1f)
+                                .background(if (active) Color(0xFFB7F36B) else Color(0xFF252830), RoundedCornerShape(9.dp))) {
+                                Text(option, color = if (active) Color(0xFF101114) else Color.White, fontSize = 10.sp)
+                            }
+                        }
+                    }
+                }
+                Text("Ferramenta selecionada: $selectedMask", color = Color.White, fontSize = 11.sp)
+                Text("A seleção automática de assunto/céu e a pintura real da máscara ainda precisam do motor de segmentação e composição. Esta etapa organiza os tipos de máscara, sem simular uma seleção que ainda não foi aplicada à foto.", color = Color(0xFF858A94), fontSize = 10.sp)
+            }
+            AccordionSection("FERRAMENTAS DE IA", "Seleções inteligentes e céu", aiExpanded, { aiExpanded = !aiExpanded }) {
+                listOf("Selecionar assunto", "Selecionar céu", "Substituir céu", "Remover fundo").forEach { option ->
+                    val active = selectedAiTool == option
+                    TextButton(onClick = { selectedAiTool = option }, modifier = Modifier.fillMaxWidth()
+                        .background(if (active) Color(0xFF303A28) else Color(0xFF252830), RoundedCornerShape(9.dp))) {
+                        Text(option, color = if (active) Color(0xFFB7F36B) else Color.White, fontSize = 11.sp)
+                    }
+                }
+                Text("Ferramenta escolhida: $selectedAiTool", color = Color.White, fontSize = 11.sp)
+                Text("O processamento de IA para reconhecer pessoas, separar o céu e gerar um novo céu será integrado em uma etapa própria. Não vou apresentar esses botões como funcionais antes de conectar o modelo de segmentação.", color = Color(0xFF858A94), fontSize = 10.sp)
+            }
+            Text("Prévia de edição. A exportação final em resolução total de fotos e vídeos será implementada em uma etapa posterior.", color = Color(0xFF858A94), fontSize = 10.sp)
         }
     }
 
