@@ -86,7 +86,9 @@ fun applyLocalMask(
     localSaturation: Float,
     selectionMask: FloatArray? = null,
     selectionWidth: Int = 0,
-    selectionHeight: Int = 0
+    selectionHeight: Int = 0,
+    localContrast: Float = 1f,
+    localTemperature: Float = 0f
 ): Bitmap {
     val manualMask = type in listOf("Pincel", "Linear", "Radial")
     if (manualMask && ((type == "Pincel" && points.isEmpty()) || (type != "Pincel" && (start == null || end == null)))) return source
@@ -138,9 +140,13 @@ fun applyLocalMask(
                 val gray = 0.213f * oldR + 0.715f * oldG + 0.072f * oldB
                 val sat = 1f + (localSaturation - 1f) * mask
                 val gain = 1f + (exposure - 1f) * mask
-                val nr = ((gray + (oldR - gray) * sat) * gain).toInt().coerceIn(0,255)
-                val ng = ((gray + (oldG - gray) * sat) * gain).toInt().coerceIn(0,255)
-                val nb = ((gray + (oldB - gray) * sat) * gain).toInt().coerceIn(0,255)
+                val contrast = localContrast.coerceIn(0f, 2f)
+                val red = (gray + (oldR - gray) * sat) * gain
+                val green = (gray + (oldG - gray) * sat) * gain
+                val blue = (gray + (oldB - gray) * sat) * gain
+                val nr = ((red - 127.5f) * contrast + 127.5f + localTemperature * 0.35f * mask).toInt().coerceIn(0,255)
+                val ng = ((green - 127.5f) * contrast + 127.5f).toInt().coerceIn(0,255)
+                val nb = ((blue - 127.5f) * contrast + 127.5f - localTemperature * 0.35f * mask).toInt().coerceIn(0,255)
                 pixels[i] = (c and -0x1000000) or (nr shl 16) or (ng shl 8) or nb
             }
         }
