@@ -440,6 +440,38 @@ private fun PhotoLabHome() {
 
 }
 
+@Composable
+private fun AccordionSection(
+    title: String,
+    subtitle: String,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    content: @Composable () -> Unit
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth()
+            .background(Color(0xFF1B1E24), RoundedCornerShape(12.dp))
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        TextButton(onClick = onToggle, modifier = Modifier.fillMaxWidth()) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.Start) {
+                    Text(title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text(subtitle, color = Color(0xFF858A94), fontSize = 10.sp)
+                }
+                Text(if (expanded) "⌄" else "›", color = Color(0xFFB7F36B), fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        if (expanded) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) { content() }
+        }
+    }
+}
+
 private fun buildAdjustmentMatrix(
     exposure: Float,
     contrast: Float,
