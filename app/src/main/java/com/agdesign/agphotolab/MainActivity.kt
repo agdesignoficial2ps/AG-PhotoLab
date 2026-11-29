@@ -498,7 +498,7 @@ private fun PhotoLabHome() {
                     }
                 }
                 Text(if (selectedKind == "Foto selecionada") "Máscara ativa: $selectedMask • desenhe diretamente na prévia acima." else "Abra uma foto para usar as máscaras. Vídeos ainda não recebem máscaras nesta versão.", color = Color(0xFF858A94), fontSize = 10.sp)
-                Text("Seleção automática de assunto, céu e fundo será adicionada quando o motor de segmentação estiver integrado.", color = Color(0xFF858A94), fontSize = 10.sp)
+                Text("A separação automática de pessoas está disponível em Ferramentas de IA. Seleções específicas de céu e objetos serão integradas com motores próprios.", color = Color(0xFF858A94), fontSize = 10.sp)
             }
             AccordionSection("FERRAMENTAS DE IA", "Segmentação real de pessoas e efeitos inteligentes", aiExpanded, { aiExpanded = !aiExpanded }) {
                 AiEffectsStudio(
