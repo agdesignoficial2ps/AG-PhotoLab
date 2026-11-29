@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -158,14 +159,14 @@ fun ReferenceLutStudio(onBack: () -> Unit) {
         ReferenceSlider("Contraste", contrast, 0.5f..1.8f, { contrast = it })
         ReferenceSlider("Saturação", saturation, 0f..1.8f, { saturation = it })
         Text("MIXAGEM RGB", color = Lime, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-        ReferenceSlider("Vermelho", redBalance, -0.25f..0.25f, { redBalance = it })
-        ReferenceSlider("Verde", greenBalance, -0.25f..0.25f, { greenBalance = it })
-        ReferenceSlider("Azul", blueBalance, -0.25f..0.25f, { blueBalance = it })
+        ReferenceSlider("Vermelho", redBalance, -0.25f..0.25f, { redBalance = it }, Color(0xFFFF5252))
+        ReferenceSlider("Verde", greenBalance, -0.25f..0.25f, { greenBalance = it }, Color(0xFF69D66F))
+        ReferenceSlider("Azul", blueBalance, -0.25f..0.25f, { blueBalance = it }, Color(0xFF559BFF))
         Text("CORES SELETIVAS", color = Lime, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         Text("Ajuste a intensidade de cores específicas sem alterar igualmente toda a imagem.", color = Muted, fontSize = 10.sp)
-        ReferenceSlider("Azul • céu", blueSaturation, -1f..1f, { blueSaturation = it })
-        ReferenceSlider("Laranja • pele", skinSaturation, -1f..1f, { skinSaturation = it })
-        ReferenceSlider("Verde • vegetação", greenSaturation, -1f..1f, { greenSaturation = it })
+        ReferenceSlider("Azul • céu", blueSaturation, -1f..1f, { blueSaturation = it }, Color(0xFF559BFF))
+        ReferenceSlider("Laranja • pele", skinSaturation, -1f..1f, { skinSaturation = it }, Color(0xFFFFA34A))
+        ReferenceSlider("Verde • vegetação", greenSaturation, -1f..1f, { greenSaturation = it }, Color(0xFF69D66F))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             Button(onClick = { cubeSaver.launch("AG-PhotoLab-Reference-Look.cube") }, enabled = generatedLut != null,
                 modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Color(0xFF101114))) {
@@ -193,11 +194,29 @@ private fun ImageTile(bitmap: Bitmap?, description: String, modifier: Modifier =
 }
 
 @Composable
-private fun ReferenceSlider(label: String, value: Float, range: ClosedFloatingPointRange<Float>, onChange: (Float) -> Unit) {
+private fun ReferenceSlider(
+    label: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    onChange: (Float) -> Unit,
+    accent: Color = Lime
+) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-        Text(label, color = Color.White, fontSize = 11.sp, modifier = Modifier.size(width = 88.dp, height = 20.dp))
-        Slider(value, onChange, valueRange = range, modifier = Modifier.weight(1f))
-        Text(String.format(Locale.US, "%.2f", value), color = Muted, fontSize = 10.sp)
+        Text(label, color = accent, fontSize = 11.sp, modifier = Modifier.size(width = 88.dp, height = 20.dp))
+        Slider(
+            value = value,
+            onValueChange = onChange,
+            valueRange = range,
+            modifier = Modifier.weight(1f),
+            colors = SliderDefaults.colors(
+                thumbColor = accent,
+                activeTrackColor = accent,
+                inactiveTrackColor = accent.copy(alpha = 0.24f),
+                activeTickColor = accent,
+                inactiveTickColor = accent.copy(alpha = 0.24f)
+            )
+        )
+        Text(String.format(Locale.US, "%.2f", value), color = accent.copy(alpha = 0.9f), fontSize = 10.sp)
     }
 }
 
