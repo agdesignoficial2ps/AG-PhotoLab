@@ -5,7 +5,7 @@ A hybrid AI system: local models for fast/offline work and a secure cloud gatewa
 
 ## Current implementation in Android
 - `AiEngineRouter` chooses a provider for each photo effect.
-- Local-first effects currently supported: person/background segmentation, background blur and a basic gradient replacement.
+- Local-first effects currently supported: person/background segmentation, background blur, gradient replacement, noise reduction, sharpening, automatic color grading and a studio-light lift. The last four are deterministic image-processing algorithms, not generative neural models.
 - The cloud client sends a photo, effect identifier and strength to an HTTPS gateway.
 - The app reads the gateway URL from Gradle property `AG_AI_BACKEND_URL`; no provider API key is embedded in the APK.
 - The AI effects screen enables cloud photo effects only when a gateway URL is configured.
@@ -38,4 +38,4 @@ The backend must authenticate app sessions, enforce upload limits, validate supp
 6. Port the provider contracts to Windows and iOS as those clients are developed.
 
 ## Honest capability status
-The cloud client and routing contract are in the Android code, but cloud generation is not live until an HTTPS backend is deployed and configured. Local person segmentation remains available without a network. Sky replacement, inpainting and video AI are not claimed as working until their model adapters and end-to-end tests are complete.
+The cloud client and routing contract are in the Android code, but cloud generation is not live until an HTTPS backend is deployed and configured. No paid provider or paid API key is required for the local effects. Local person segmentation and the listed enhancement algorithms run without a network. Sky replacement, inpainting and video AI are not claimed as working until their model adapters and end-to-end tests are complete.
