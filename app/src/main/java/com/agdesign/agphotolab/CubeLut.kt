@@ -96,7 +96,7 @@ data class CubeLut(
         }
 
         fun toCube(lut: CubeLut): String = buildString {
-            appendLine("TITLE \\"" + lut.title.replace("\\"", "") + "\\"")
+            appendLine("TITLE " + 34.toChar() + lut.title.replace(34.toChar().toString(), "") + 34.toChar())
             appendLine("LUT_3D_SIZE " + lut.size)
             appendLine("DOMAIN_MIN 0.0 0.0 0.0")
             appendLine("DOMAIN_MAX 1.0 1.0 1.0")
