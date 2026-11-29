@@ -16,6 +16,15 @@ import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.weight
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -183,118 +192,95 @@ private fun PhotoLabHome() {
         tint = look.tint
     }
 
-    Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF101114)) {
-        Column(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+
+    var layoutMode by rememberSaveable { mutableStateOf("Clássico") }
+    var customOrder by rememberSaveable { mutableStateOf(listOf("Preview", "Ferramentas", "Ajustes")) }
+
+    fun movePanel(name: String, direction: Int) {
+        val from = customOrder.indexOf(name)
+        val to = (from + direction).coerceIn(0, customOrder.lastIndex)
+        if (from != to) customOrder = customOrder.toMutableList().also {
+            val item = it.removeAt(from)
+            it.add(to, item)
+        }
+    }
+
+    @Composable
+    fun previewPanel(modifier: Modifier = Modifier) {
+        Box(
+            modifier = modifier
+                .background(Color(0xFF1B1D22), RoundedCornerShape(18.dp))
+                .padding(6.dp),
+            contentAlignment = Alignment.Center
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("AG PHOTOLAB", color = Color(0xFFB7F36B), fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                    Text("Estúdio de imagem", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+            if (previewBitmap != null) {
+                Image(
+                    bitmap = (lutPreviewBitmap ?: previewBitmap)!!.asImageBitmap(),
+                    contentDescription = "Pré-visualização da mídia selecionada",
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Fit,
+                    colorFilter = ColorFilter.colorMatrix(buildAdjustmentMatrix(exposure, contrast, saturation, temperature, tint))
+                )
+                if (selectedKind == "Vídeo selecionado") {
+                    Text("VÍDEO • MINIATURA", modifier = Modifier.align(Alignment.BottomStart)
+                        .background(Color(0xCC101114), RoundedCornerShape(8.dp)).padding(8.dp),
+                        color = Color.White, fontSize = 11.sp)
                 }
-                Text("0.4.0", color = Color(0xFF858A94), fontSize = 12.sp)
-            }
-
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .background(Color(0xFF1B1D22), RoundedCornerShape(18.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                if (previewBitmap != null) {
-                    Image(
-                        bitmap = (lutPreviewBitmap ?: previewBitmap)!!.asImageBitmap(),
-                        contentDescription = "Pré-visualização da mídia selecionada",
-                        modifier = Modifier.fillMaxSize().padding(6.dp),
-                        contentScale = ContentScale.Fit,
-                        colorFilter = ColorFilter.colorMatrix(buildAdjustmentMatrix(exposure, contrast, saturation, temperature, tint))
-                    )
-                    if (selectedKind == "Vídeo selecionado") {
-                        Text(
-                            "VÍDEO • MINIATURA",
-                            modifier = Modifier.align(Alignment.BottomStart).padding(14.dp)
-                                .background(Color(0xCC101114), RoundedCornerShape(8.dp)).padding(8.dp),
-                            color = Color.White,
-                            fontSize = 11.sp
-                        )
-                    }
-                } else {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("＋", color = Color(0xFFB7F36B), fontSize = 42.sp)
-                        Text("Escolha uma foto ou vídeo", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                        Text("Sua prévia aparecerá aqui", color = Color(0xFF858A94), fontSize = 12.sp)
-                    }
+            } else {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("＋", color = Color(0xFFB7F36B), fontSize = 42.sp)
+                    Text("Escolha uma foto ou vídeo", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Sua prévia aparecerá aqui", color = Color(0xFF858A94), fontSize = 12.sp)
                 }
             }
+        }
+    }
 
+    @Composable
+    fun mediaPanel(modifier: Modifier = Modifier) {
+        Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(selectedKind, color = Color(0xFFB7F36B), fontSize = 12.sp)
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                Button(
-                    onClick = {
-                        imagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                    },
-                    modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB7F36B), contentColor = Color(0xFF101114))
-                ) { Text("Abrir foto") }
-                Button(
-                    onClick = {
-                        videoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
-                    },
-                    modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF30343C), contentColor = Color.White)
-                ) { Text("Abrir vídeo") }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                Button(onClick = { imagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                    modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB7F36B), contentColor = Color(0xFF101114))) { Text("Abrir foto") }
+                Button(onClick = { videoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)) },
+                    modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF30343C), contentColor = Color.White)) { Text("Abrir vídeo") }
             }
-
             Text("FERRAMENTAS LUT 3D", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                Button(
-                    onClick = { lutPicker.launch(arrayOf("*/*")) },
-                    modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF30343C), contentColor = Color.White)
-                ) { Text("Importar .cube", fontSize = 11.sp) }
-                Button(
-                    onClick = { lutSaver.launch("AG-PhotoLab-${selectedLook.replace(" ", "-")}.cube") },
-                    modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB7F36B), contentColor = Color(0xFF101114))
-                ) { Text("Exportar .cube", fontSize = 11.sp) }
+                Button(onClick = { lutPicker.launch(arrayOf("*/*")) }, modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF30343C), contentColor = Color.White)) { Text("Importar .cube", fontSize = 11.sp) }
+                Button(onClick = { lutSaver.launch("AG-PhotoLab-${selectedLook.replace(" ", "-")}.cube") }, modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB7F36B), contentColor = Color(0xFF101114))) { Text("Exportar .cube", fontSize = 11.sp) }
             }
             Text(lutStatus, color = Color(0xFF858A94), fontSize = 10.sp)
+        }
+    }
 
+    @Composable
+    fun looksPanel(modifier: Modifier = Modifier) {
+        Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("LOOKS PROFISSIONAIS", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
+            Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 professionalLooks.forEach { look ->
                     val active = selectedLook == look.name
-                    TextButton(
-                        onClick = { applyLook(look) },
-                        modifier = Modifier.background(
-                            if (active) Color(0xFFB7F36B) else Color(0xFF252830),
-                            RoundedCornerShape(10.dp)
-                        )
-                    ) {
-                        Text(
-                            look.name,
-                            color = if (active) Color(0xFF101114) else Color.White,
-                            fontSize = 11.sp,
-                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium
-                        )
+                    TextButton(onClick = { applyLook(look) }, modifier = Modifier.background(
+                        if (active) Color(0xFFB7F36B) else Color(0xFF252830), RoundedCornerShape(10.dp))) {
+                        Text(look.name, color = if (active) Color(0xFF101114) else Color.White, fontSize = 11.sp,
+                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium)
                     }
                 }
             }
+        }
+    }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+    @Composable
+    fun adjustmentsPanel(modifier: Modifier = Modifier) {
+        Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("AJUSTES DE COR", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                Spacer(modifier = Modifier.weight(1f))
-                TextButton(onClick = {
-                    applyLook(professionalLooks.first())
-                }) {
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = { applyLook(professionalLooks.first()) }) {
                     Text("Redefinir", color = Color(0xFFB7F36B), fontSize = 12.sp)
                 }
             }
@@ -303,11 +289,100 @@ private fun PhotoLabHome() {
             AdjustmentRow("Saturação", saturation, 0f..2f, { saturation = it; selectedLook = "Personalizado" }, "%.2f")
             AdjustmentRow("Temperatura", temperature, -100f..100f, { temperature = it; selectedLook = "Personalizado" }, "%.0f")
             AdjustmentRow("Matiz", tint, -100f..100f, { tint = it; selectedLook = "Personalizado" }, "%.0f")
-            Text(
-                "LUT 3D .cube: importação, aplicação na prévia e exportação de LUT 33³ gerada pelos ajustes atuais. Processamento e exportação final da foto/vídeo em resolução total serão etapas seguintes.",
-                color = Color(0xFF858A94),
-                fontSize = 10.sp
-            )
+        }
+    }
+
+    @Composable
+    fun toolsPanel(modifier: Modifier = Modifier) {
+        Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            mediaPanel()
+            looksPanel()
+            adjustmentsPanel()
+            Text("LUT 3D .cube: importação, aplicação na prévia e exportação de LUT 33³. Exportação final em resolução total será uma próxima etapa.",
+                color = Color(0xFF858A94), fontSize = 10.sp)
+        }
+    }
+
+    Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF101114)) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val tablet = maxWidth >= 700.dp
+            Column(Modifier.fillMaxSize().padding(horizontal = if (tablet) 16.dp else 12.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("AG PHOTOLAB", color = Color(0xFFB7F36B), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Text("Estúdio de imagem", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Text("0.5.0", color = Color(0xFF858A94), fontSize = 12.sp)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                    listOf("Clássico", "Estúdio", "Personalizado").forEach { mode ->
+                        val active = layoutMode == mode
+                        TextButton(onClick = { layoutMode = mode }, modifier = Modifier.weight(1f)
+                            .background(if (active) Color(0xFFB7F36B) else Color(0xFF252830), RoundedCornerShape(10.dp))) {
+                            Text(mode, color = if (active) Color(0xFF101114) else Color.White, fontSize = 11.sp,
+                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium)
+                        }
+                    }
+                }
+
+                if (layoutMode == "Estúdio" && tablet) {
+                    Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        previewPanel(Modifier.weight(1.35f).fillMaxHeight())
+                        Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            toolsPanel()
+                        }
+                    }
+                } else if (layoutMode == "Personalizado") {
+                    if (tablet) {
+                        Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            customOrder.forEach { panel ->
+                                when (panel) {
+                                    "Preview" -> previewPanel(Modifier.weight(1.2f).fillMaxHeight())
+                                    "Ferramentas" -> Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())) { mediaPanel(); Spacer(Modifier.height(8.dp)); looksPanel() }
+                                    "Ajustes" -> Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())) { adjustmentsPanel() }
+                                }
+                            }
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("ORGANIZAR PAINÉIS • use as setas para mudar a posição", color = Color(0xFF858A94), fontSize = 10.sp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                customOrder.forEach { panel ->
+                                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                                        Text(panel, color = Color.White, fontSize = 10.sp, modifier = Modifier.weight(1f))
+                                        TextButton(onClick = { movePanel(panel, -1) }) { Text("↑", color = Color(0xFFB7F36B)) }
+                                        TextButton(onClick = { movePanel(panel, 1) }) { Text("↓", color = Color(0xFFB7F36B)) }
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            customOrder.forEach { panel ->
+                                when (panel) {
+                                    "Preview" -> previewPanel(Modifier.fillMaxWidth().height(300.dp))
+                                    "Ferramentas" -> mediaPanel()
+                                    "Ajustes" -> Column { looksPanel(); adjustmentsPanel() }
+                                }
+                            }
+                            Text("ORGANIZAR PAINÉIS", color = Color(0xFF858A94), fontSize = 10.sp)
+                            customOrder.forEach { panel ->
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(panel, color = Color.White, modifier = Modifier.weight(1f))
+                                    TextButton(onClick = { movePanel(panel, -1) }) { Text("↑", color = Color(0xFFB7F36B)) }
+                                    TextButton(onClick = { movePanel(panel, 1) }) { Text("↓", color = Color(0xFFB7F36B)) }
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        previewPanel(Modifier.fillMaxWidth().height(if (tablet) 430.dp else 300.dp))
+                        toolsPanel()
+                    }
+                }
+            }
         }
     }
 }
