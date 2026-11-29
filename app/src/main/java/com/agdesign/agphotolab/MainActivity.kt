@@ -192,7 +192,8 @@ private fun PhotoLabHome() {
     }
 
 
-    var showReferenceLut by rememberSaveable { mutableStateOf(false) }\n    var layoutMode by rememberSaveable { mutableStateOf("Clássico") }
+    var showReferenceLut by rememberSaveable { mutableStateOf(false) }
+    var layoutMode by rememberSaveable { mutableStateOf("Clássico") }
     var customOrder by rememberSaveable { mutableStateOf(listOf("Preview", "Ferramentas", "Ajustes")) }
 
     fun movePanel(name: String, direction: Int) {
@@ -302,7 +303,10 @@ private fun PhotoLabHome() {
         }
     }
 
-    if (showReferenceLut) {\n        ReferenceLutStudio(onBack = { showReferenceLut = false })\n    } else {\n    Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF101114)) {
+    if (showReferenceLut) {
+        ReferenceLutStudio(onBack = { showReferenceLut = false })
+    } else {
+    Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF101114)) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val tablet = maxWidth >= 700.dp
             Column(Modifier.fillMaxSize().padding(horizontal = if (tablet) 16.dp else 12.dp, vertical = 10.dp),
@@ -312,7 +316,8 @@ private fun PhotoLabHome() {
                         Text("AG PHOTOLAB", color = Color(0xFFB7F36B), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                         Text("Estúdio de imagem", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                     }
-                    TextButton(onClick = { showReferenceLut = true }) { Text("LUT IA", color = Color(0xFFB7F36B), fontWeight = FontWeight.Bold) }\n                    Text("0.6.0", color = Color(0xFF858A94), fontSize = 12.sp)
+                    TextButton(onClick = { showReferenceLut = true }) { Text("LUT IA", color = Color(0xFFB7F36B), fontWeight = FontWeight.Bold) }
+                    Text("0.6.0", color = Color(0xFF858A94), fontSize = 12.sp)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                     listOf("Clássico", "Estúdio", "Personalizado").forEach { mode ->
@@ -384,6 +389,8 @@ private fun PhotoLabHome() {
             }
         }
     }
+}
+
 }
 
 private fun buildAdjustmentMatrix(
