@@ -338,7 +338,7 @@ private fun PhotoLabHome() {
                     contentDescription = "Pré-visualização da mídia selecionada",
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Fit,
-                    colorFilter = ColorFilter.colorMatrix(buildAdjustmentMatrix(exposure, contrast, saturation, temperature, tint, vibrance, curveMaster, curveRed, curveGreen, curveBlue))
+                    colorFilter = ColorFilter.colorMatrix(buildAdjustmentMatrix(exposure, contrast, saturation, temperature, tint, vibrance, curveMaster, curveRed, curveGreen, curveBlue, shadows, blacks, whites, highlights))
                 )
                 if (masksExpanded && selectedKind == "Foto selecionada" && selectedMask in listOf("Pincel", "Linear", "Radial")) {
                     LocalMaskOverlay(
@@ -717,11 +717,15 @@ private fun buildAdjustmentMatrix(
     curveMaster: Float,
     curveRed: Float,
     curveGreen: Float,
-    curveBlue: Float
+    curveBlue: Float,
+    shadows: Float,
+    blacks: Float,
+    whites: Float,
+    highlights: Float
 ): ColorMatrix {
-    val exposureFactor = Math.pow(2.0, exposure.toDouble()).toFloat()
-    val scale = exposureFactor * contrast
-    val offset = 128f * (1f - contrast) * exposureFactor
+    val exposureFactor = Math.pow(2.0, exposure.toDouble()).toFloat() * (1f + whites * 0.16f + highlights * 0.10f)
+    val scale = exposureFactor * contrast * (1f - highlights * 0.08f)
+    val offset = 128f * (1f - contrast) * exposureFactor + shadows * 42f + blacks * 58f + whites * 24f - highlights * 18f
     val effectiveSaturation = (saturation + vibrance * (1f - saturation * 0.65f) * 0.65f).coerceIn(0f, 2.5f)
     val inverse = 1f - effectiveSaturation
     val red = 0.213f * inverse
