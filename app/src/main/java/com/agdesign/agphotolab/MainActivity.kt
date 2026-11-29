@@ -14,6 +14,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
@@ -144,6 +145,17 @@ private fun PhotoLabHome() {
         }
     }
 
+    val mediaPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            selectedUri = uri
+            val mime = context.contentResolver.getType(uri).orEmpty()
+            selectedKind = if (mime.startsWith("video/")) "Vídeo selecionado" else "Foto selecionada"
+            selectedLook = "Original"
+        }
+    }
+
     val lutPicker = rememberLauncherForActivityResult(OpenDocument()) { uri ->
         if (uri != null) {
             runCatching {
@@ -251,6 +263,11 @@ private fun PhotoLabHome() {
     fun previewPanel(modifier: Modifier = Modifier) {
         Box(
             modifier = modifier
+                .then(
+                    if (previewBitmap == null) Modifier.clickable {
+                        mediaPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
+                    } else Modifier
+                )
                 .background(Color(0xFF1B1D22), RoundedCornerShape(18.dp))
                 .padding(6.dp),
             contentAlignment = Alignment.Center
