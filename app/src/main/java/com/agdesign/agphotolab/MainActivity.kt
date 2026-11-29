@@ -29,6 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -39,6 +40,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -131,7 +134,8 @@ private fun PhotoLabHome() {
                         bitmap = previewBitmap!!.asImageBitmap(),
                         contentDescription = "Pré-visualização da mídia selecionada",
                         modifier = Modifier.fillMaxSize().padding(6.dp),
-                        contentScale = ContentScale.Fit
+                        contentScale = ContentScale.Fit,
+                        colorFilter = ColorFilter.colorMatrix(buildAdjustmentMatrix(exposure, contrast, saturation))
                     )
                     if (selectedKind == "Vídeo selecionado") {
                         Text(
@@ -169,17 +173,57 @@ private fun PhotoLabHome() {
                 ) { Text("Abrir vídeo") }
             }
 
-            Text("AJUSTES INICIAIS", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("AJUSTES DE COR", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Spacer(modifier = Modifier.weight(1f))
+                TextButton(onClick = {
+                    exposure = 0f
+                    contrast = 1f
+                    saturation = 1f
+                }) {
+                    Text("Redefinir", color = Color(0xFFB7F36B), fontSize = 12.sp)
+                }
+            }
             AdjustmentRow("Exposição", exposure, -2f..2f, { exposure = it }, "%.1f")
             AdjustmentRow("Contraste", contrast, 0f..2f, { contrast = it }, "%.2f")
             AdjustmentRow("Saturação", saturation, 0f..2f, { saturation = it }, "%.2f")
             Text(
-                "Os controles estão na interface; o processamento visual será conectado na próxima etapa.",
+                if (selectedKind == "Vídeo selecionado") {
+                    "Os ajustes são aplicados à miniatura. A edição e exportação do vídeo serão implementadas em uma etapa própria."
+                } else {
+                    "Ajustes aplicados em tempo real à prévia. A exportação da foto será adicionada na próxima etapa."
+                },
                 color = Color(0xFF858A94),
                 fontSize = 11.sp
             )
         }
     }
+}
+
+private fun buildAdjustmentMatrix(
+    exposure: Float,
+    contrast: Float,
+    saturation: Float
+): ColorMatrix {
+    val exposureFactor = Math.pow(2.0, exposure.toDouble()).toFloat()
+    val scale = exposureFactor * contrast
+    val offset = 128f * (1f - contrast)
+    val inverse = 1f - saturation
+    val red = 0.213f * inverse
+    val green = 0.715f * inverse
+    val blue = 0.072f * inverse
+
+    return ColorMatrix(
+        floatArrayOf(
+            (red + saturation) * scale, green * scale, blue * scale, 0f, offset,
+            red * scale, (green + saturation) * scale, blue * scale, 0f, offset,
+            red * scale, green * scale, (blue + saturation) * scale, 0f, offset,
+            0f, 0f, 0f, 1f, 0f
+        )
+    )
 }
 
 @Composable
