@@ -56,6 +56,7 @@ internal suspend fun applyPersonSegmentationEffect(
 
         val isRemove = effectName.contains("remover fundo", true)
         val isBlur = effectName.contains("desfoque de fundo", true)
+        val isReplace = effectName.contains("trocar fundo", true)
         val output = IntArray(original.size)
         val blurred = if (isBlur) boxBlur(original, width, height, 7) else null
         val amount = strength.coerceIn(0f, 1f)
@@ -69,7 +70,7 @@ internal suspend fun applyPersonSegmentationEffect(
                 val alpha = ((person - 0.35f) / 0.45f).coerceIn(0f, 1f)
                 output[i] = when {
                     isRemove -> {
-                        val a = (alpha * amount * 255f).toInt()
+                        val a = (alpha * 255f).toInt()
                         (a shl 24) or (original[i] and 0x00FFFFFF)
                     }
                     isBlur -> blend(original[i], blurred!![i], alpha * amount)
