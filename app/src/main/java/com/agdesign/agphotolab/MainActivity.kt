@@ -3,6 +3,9 @@ package com.agdesign.agphotolab
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.ColorMatrixColorFilter
+import android.graphics.Rect
 import android.media.ExifInterface
 import android.media.MediaMetadataRetriever
 import android.net.Uri
@@ -18,6 +21,9 @@ import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Path
@@ -113,6 +119,11 @@ private fun PhotoLabHome() {
     var selectedUri by remember { mutableStateOf<Uri?>(null) }
     var selectedKind by remember { mutableStateOf("Ainda não há mídia selecionada") }
     var previewBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var previewScale by rememberSaveable { mutableFloatStateOf(1f) }
+    var previewOffsetX by remember { mutableFloatStateOf(0f) }
+    var previewOffsetY by remember { mutableFloatStateOf(0f) }
+    var exportBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var exportStatus by remember { mutableStateOf("Exporte sua foto em JPEG.") }
     var aiProcessedBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var aiProcessing by remember { mutableStateOf(false) }
     var autoRetouchProcessing by remember { mutableStateOf(false) }
@@ -222,6 +233,17 @@ private fun PhotoLabHome() {
                     .onSuccess { lut -> activeLut = lut; lutStatus = "LUT ativa: ${lut.title}" }
                     .onFailure { error -> lutStatus = "Erro na LUT: ${error.message}" }
             }.onFailure { error -> lutStatus = "Erro ao abrir: ${error.message}" }
+        }
+    }
+    val photoExporter = rememberLauncherForActivityResult(CreateDocument("image/jpeg")) { uri ->
+        if (uri != null) {
+            runCatching {
+                val bitmap = exportBitmap ?: error("Nenhuma imagem pronta para exportar.")
+                context.contentResolver.openOutputStream(uri)?.use { output ->
+                    if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 100, output)) error("Falha ao codificar JPEG.")
+                } ?: error("Não foi possível criar o arquivo.")
+            }.onSuccess { exportStatus = "Foto JPEG exportada com sucesso." }
+                .onFailure { exportStatus = "Erro na exportação: ${it.message}" }
         }
     }
     val lutSaver = rememberLauncherForActivityResult(CreateDocument("application/octet-stream")) { uri ->
@@ -370,7 +392,21 @@ private fun PhotoLabHome() {
                 Image(
                     bitmap = (aiProcessedBitmap ?: maskedPreviewBitmap ?: mixPreviewBitmap ?: lutPreviewBitmap ?: previewBitmap)!!.asImageBitmap(),
                     contentDescription = "Pré-visualização da mídia selecionada",
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize()
+                        .graphicsLayer(scaleX = previewScale, scaleY = previewScale, translationX = previewOffsetX, translationY = previewOffsetY)
+                        .pointerInput(Unit) {
+                            detectTransformGestures { _, pan, zoom, _ ->
+                                val nextScale = (previewScale * zoom).coerceIn(1f, 5f)
+                                previewScale = nextScale
+                                if (nextScale > 1f) {
+                                    previewOffsetX += pan.x
+                                    previewOffsetY += pan.y
+                                } else {
+                                    previewOffsetX = 0f
+                                    previewOffsetY = 0f
+                                }
+                            }
+                        },
                     contentScale = ContentScale.Fit,
                     colorFilter = ColorFilter.colorMatrix(buildAdjustmentMatrix(exposure, contrast, saturation, temperature, tint, vibrance, curveMaster, curveRed, curveGreen, curveBlue, shadows, blacks, whites, highlights))
                 )
@@ -420,6 +456,26 @@ private fun PhotoLabHome() {
     fun mediaPanel(modifier: Modifier = Modifier) {
         Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(selectedKind, color = Color(0xFFB7F36B), fontSize = 12.sp)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = {
+                    val source = aiProcessedBitmap ?: maskedPreviewBitmap ?: mixPreviewBitmap ?: lutPreviewBitmap ?: previewBitmap
+                    if (source == null || selectedKind != "Foto selecionada") {
+                        exportStatus = "Selecione uma foto antes de exportar."
+                    } else {
+                        val output = Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888)
+                        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                            colorFilter = ColorMatrixColorFilter(buildAdjustmentMatrix(exposure, contrast, saturation, temperature, tint, vibrance, curveMaster, curveRed, curveGreen, curveBlue, shadows, blacks, whites, highlights))
+                        }
+                        android.graphics.Canvas(output).drawBitmap(source, 0f, 0f, paint)
+                        exportBitmap = output
+                        photoExporter.launch("AG-PhotoLab-${System.currentTimeMillis()}.jpg")
+                    }
+                }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB7F36B), contentColor = Color(0xFF101114))) { Text("Exportar JPEG") }
+                Button(onClick = { exportStatus = "DNG/RAW só pode ser exportado quando há dados RAW originais da câmera. Uma foto JPEG editada não pode ser convertida em RAW verdadeiro." }, modifier = Modifier.weight(1f), enabled = false) { Text("DNG / RAW") }
+            }
+            Text(exportStatus, color = Color(0xFF858A94), fontSize = 10.sp)
+            Text("Zoom: use dois dedos para aproximar ou afastar. Ampliação máxima de 5×.", color = Color(0xFF858A94), fontSize = 10.sp)
+            TextButton(onClick = { previewScale = 1f; previewOffsetX = 0f; previewOffsetY = 0f }) { Text("Redefinir zoom", color = Color(0xFFB7F36B)) }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 Button(onClick = { imagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                     modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB7F36B), contentColor = Color(0xFF101114))) { Text("Abrir foto") }
