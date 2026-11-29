@@ -513,7 +513,7 @@ private fun PhotoLabHome() {
                                 aiProcessing = true
                                 aiStatus = "A IA está identificando a pessoa e separando o fundo..."
                                 try {
-                                    val result = applyPersonSegmentationEffect(context, previewBitmap!!, effect, strength)
+                                    val result = AiEngineRouter.processPhoto(context, previewBitmap!!, effect, strength)
                                     aiProcessedBitmap = result
                                     aiStatus = "Concluído: $effect. A prévia já mostra o resultado."
                                 } catch (error: Exception) {
