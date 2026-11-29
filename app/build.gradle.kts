@@ -1,10 +1,11 @@
-val agAiBackendUrl = providers.gradleProperty("AG_AI_BACKEND_URL").orNull.orEmpty()
-
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+
+val agAiBackendUrl = providers.gradleProperty("AG_AI_BACKEND_URL").orNull.orEmpty()
+
 android {
     namespace = "com.agdesign.agphotolab"
     compileSdk = 35
