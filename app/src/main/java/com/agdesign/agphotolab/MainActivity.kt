@@ -120,6 +120,7 @@ private fun PhotoLabHome() {
     var curveGreen by remember { mutableFloatStateOf(1f) }
     var curveBlue by remember { mutableFloatStateOf(1f) }
     var selectedLook by remember { mutableStateOf("Original") }
+    var selectedVideoLook by rememberSaveable { mutableStateOf("Original") }
     var activeLut by remember { mutableStateOf<CubeLut?>(null) }
     var lutPreviewBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var lutStatus by remember { mutableStateOf("Nenhuma LUT externa carregada") }
@@ -443,6 +444,24 @@ private fun PhotoLabHome() {
                 }
                 Text(lutStatus, color = Color(0xFF858A94), fontSize = 10.sp)
                 Text("Também é possível criar um LUT por referência na ferramenta LUT IA.", color = Color(0xFF858A94), fontSize = 10.sp)
+                androidx.compose.material3.HorizontalDivider(color = Color(0xFF343943))
+                if (selectedKind == "Vídeo selecionado") {
+                    VideoLutLibraryPanel(source = previewBitmap, selectedName = selectedVideoLook) { preset ->
+                        selectedVideoLook = preset.name
+                        selectedLook = preset.name
+                        activeLut = null
+                        lutPreviewBitmap = null
+                        exposure = preset.exposure
+                        contrast = preset.contrast
+                        saturation = preset.saturation
+                        temperature = preset.temperature
+                        tint = preset.tint
+                        lutStatus = "Look de vídeo ativo na prévia: ${preset.name}"
+                    }
+                    Text("O look selecionado ajusta a prévia do vídeo. A aplicação e exportação do vídeo completo será conectada ao módulo de renderização de vídeo.", color = Color(0xFF858A94), fontSize = 10.sp)
+                } else {
+                    Text("Biblioteca AG VIDEO LOOKS: selecione um vídeo para visualizar os 22 looks exclusivos e animados.", color = Color(0xFFB7F36B), fontSize = 10.sp)
+                }
             }
             AccordionSection("MÁSCARAS", "Seleção localizada e ferramentas de pincel", masksExpanded, { masksExpanded = !masksExpanded }) {
                 Text("TIPO DE MÁSCARA", color = Color(0xFFB7F36B), fontSize = 10.sp, fontWeight = FontWeight.Bold)
