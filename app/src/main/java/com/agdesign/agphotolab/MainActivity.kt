@@ -140,6 +140,7 @@ private fun PhotoLabHome() {
     val mixSaturation = remember { List(8) { mutableFloatStateOf(0f) } }
     val mixLuminance = remember { List(8) { mutableFloatStateOf(0f) } }
     var mixPreviewBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var detailPreviewBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var temperature by remember { mutableFloatStateOf(0f) }
     var tint by remember { mutableFloatStateOf(0f) }
     var vibrance by remember { mutableFloatStateOf(0f) }
@@ -255,10 +256,19 @@ private fun PhotoLabHome() {
         }
     }
 
-    LaunchedEffect(previewBitmap, lutPreviewBitmap, activeLut, mixHue.map { it.floatValue }, mixSaturation.map { it.floatValue }, mixLuminance.map { it.floatValue }) {
+    LaunchedEffect(previewBitmap, lutPreviewBitmap, mixHue.map { it.floatValue }, mixSaturation.map { it.floatValue }, mixLuminance.map { it.floatValue }) {
         val source = lutPreviewBitmap ?: previewBitmap
         mixPreviewBitmap = if (source != null) withContext(Dispatchers.Default) {
             runCatching { applyHslColorMix(source, mixHue.map { it.floatValue }, mixSaturation.map { it.floatValue }, mixLuminance.map { it.floatValue }) }.getOrNull()
+        } else null
+    }
+
+    LaunchedEffect(mixPreviewBitmap, sharpening, noiseReduction, colorNoise, detailAmount, detailSmoothness,
+        texture, clarity, dehaze, vignette, grain, glowIntensity, glowFluorescence, glowDiffusion, glowIrradiation, glowMotion) {
+        val source = mixPreviewBitmap
+        detailPreviewBitmap = if (source != null) withContext(Dispatchers.Default) {
+            runCatching { applyPhotoFinishing(source, sharpening, noiseReduction, colorNoise, detailAmount, detailSmoothness,
+                texture, clarity, dehaze, vignette, grain, glowIntensity, glowFluorescence, glowDiffusion, glowIrradiation, glowMotion) }.getOrNull()
         } else null
     }
 
@@ -327,10 +337,13 @@ private fun PhotoLabHome() {
     var masksExpanded by rememberSaveable { mutableStateOf(false) }
     var aiExpanded by rememberSaveable { mutableStateOf(false) }
     var selectedMask by rememberSaveable { mutableStateOf("Pincel") }
+    var maskStatus by remember { mutableStateOf("Escolha uma máscara para começar.") }
+    var colorRangeHue by rememberSaveable { mutableFloatStateOf(210f) }
     val currentMaskPoints = maskPoints.toList()
-    LaunchedEffect(previewBitmap, lutPreviewBitmap, selectedMask, currentMaskPoints, maskStart, maskEnd, brushSize, localMaskExposure, localMaskSaturation) {
-        val source = lutPreviewBitmap ?: previewBitmap
-        maskedPreviewBitmap = if (source != null && (currentMaskPoints.isNotEmpty() || (maskStart != null && maskEnd != null))) {
+    LaunchedEffect(detailPreviewBitmap, selectedMask, currentMaskPoints, maskStart, maskEnd, brushSize, localMaskExposure, localMaskSaturation, colorRangeHue) {
+        val source = detailPreviewBitmap ?: mixPreviewBitmap ?: lutPreviewBitmap ?: previewBitmap
+        val manual = selectedMask in listOf("Pincel", "Degradê linear", "Degradê radial")
+        maskedPreviewBitmap = if (source != null && (manual || selectedMask != "Intervalo de profundidade")) {
             withContext(Dispatchers.Default) {
                 runCatching {
                     val longest = maxOf(source.width, source.height)
@@ -338,10 +351,32 @@ private fun PhotoLabHome() {
                         val ratio = 1400f / longest
                         Bitmap.createScaledBitmap(source, (source.width * ratio).toInt().coerceAtLeast(1), (source.height * ratio).toInt().coerceAtLeast(1), true)
                     } else source
-                    applyLocalMask(working, selectedMask, currentMaskPoints, maskStart, maskEnd, brushSize, localMaskExposure, localMaskSaturation)
+                    val internalType = when (selectedMask) {
+                        "Degradê linear" -> "Linear"
+                        "Degradê radial" -> "Radial"
+                        else -> selectedMask
+                    }
+                    val autoMask = if (manual) null else createAutomaticSelectionMask(context, working, selectedMask, colorRangeHue)
+                    if (!manual && autoMask == null) {
+                        maskStatus = "Esta máscara precisa de um mapa de profundidade que a foto não forneceu."
+                        null
+                    } else {
+                        maskStatus = when (selectedMask) {
+                            "Selecionar assunto", "Selecionar fundo" -> "Seleção de pessoa/fundo gerada pelo ML Kit."
+                            "Selecionar céu" -> "Céu estimado por cor e posição; revise as bordas."
+                            "Gama de cores" -> "Faixa de cor selecionada. Ajuste o matiz para refinar."
+                            "Intervalo de luminosidade" -> "Sombras e realces selecionados."
+                            else -> "Máscara manual aplicada."
+                        }
+                        applyLocalMask(working, internalType, currentMaskPoints, maskStart, maskEnd, brushSize,
+                            localMaskExposure, localMaskSaturation, autoMask?.first, autoMask?.second?.first ?: 0, autoMask?.second?.second ?: 0)
+                    }
                 }.getOrNull()
             }
-        } else null
+        } else {
+            if (selectedMask == "Intervalo de profundidade") maskStatus = "Intervalo de profundidade indisponível: a imagem não contém mapa de profundidade."
+            null
+        }
     }
     fun clearCurrentMask() {
         maskPoints.clear()
@@ -388,7 +423,7 @@ private fun PhotoLabHome() {
         ) {
             if (previewBitmap != null) {
                 Image(
-                    bitmap = (aiProcessedBitmap ?: maskedPreviewBitmap ?: mixPreviewBitmap ?: lutPreviewBitmap ?: previewBitmap)!!.asImageBitmap(),
+                    bitmap = (aiProcessedBitmap ?: maskedPreviewBitmap ?: detailPreviewBitmap ?: mixPreviewBitmap ?: lutPreviewBitmap ?: previewBitmap)!!.asImageBitmap(),
                     contentDescription = "Pré-visualização da mídia selecionada",
                     modifier = Modifier.fillMaxSize()
                         .graphicsLayer(scaleX = previewScale, scaleY = previewScale, translationX = previewOffsetX, translationY = previewOffsetY)
@@ -408,9 +443,10 @@ private fun PhotoLabHome() {
                     contentScale = ContentScale.Fit,
                     colorFilter = ColorFilter.colorMatrix(buildAdjustmentMatrix(exposure, contrast, saturation, temperature, tint, vibrance, curveMaster, curveRed, curveGreen, curveBlue, shadows, blacks, whites, highlights))
                 )
-                if (masksExpanded && selectedKind == "Foto selecionada" && selectedMask in listOf("Pincel", "Linear", "Radial")) {
+                if (masksExpanded && selectedKind == "Foto selecionada" && selectedMask in listOf("Pincel", "Degradê linear", "Degradê radial")) {
                     LocalMaskOverlay(
-                        type = selectedMask, points = currentMaskPoints, start = maskStart, end = maskEnd,
+                        type = when (selectedMask) { "Degradê linear" -> "Linear"; "Degradê radial" -> "Radial"; else -> "Pincel" },
+                        points = currentMaskPoints, start = maskStart, end = maskEnd,
                         brushRadius = brushSize,
                         onBrushPoint = { p -> maskPoints.add(p) },
                         onShapeStart = { p -> maskStart = p; maskEnd = p },
@@ -744,29 +780,45 @@ private fun PhotoLabHome() {
                 }
             }
 
-            AccordionSection("MÁSCARAS", "Seleção localizada e ferramentas de pincel", masksExpanded, { masksExpanded = !masksExpanded }) {
-                Text("TIPO DE MÁSCARA", color = Color(0xFFB7F36B), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    listOf("Pincel", "Linear", "Radial").forEach { option ->
-                        val active = selectedMask == option
-                        TextButton(onClick = { selectedMask = option; clearCurrentMask() }, modifier = Modifier.weight(1f)
-                            .background(if (active) Color(0xFFB7F36B) else Color(0xFF252830), RoundedCornerShape(9.dp))) {
-                            Text(option, color = if (active) Color(0xFF101114) else Color.White, fontSize = 10.sp)
+            AccordionSection("MÁSCARAS", "Seleções automáticas e ferramentas locais", masksExpanded, { masksExpanded = !masksExpanded }) {
+                val maskOptions = listOf("Selecionar assunto", "Selecionar céu", "Selecionar fundo", "Pincel", "Degradê linear", "Degradê radial", "Gama de cores", "Intervalo de luminosidade", "Intervalo de profundidade")
+                Text("ESCOLHA O TIPO DE MÁSCARA", color = Color(0xFFB7F36B), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                maskOptions.chunked(3).forEach { group ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        group.forEach { option ->
+                            val active = selectedMask == option
+                            TextButton(onClick = { selectedMask = option; clearCurrentMask(); maskedPreviewBitmap = null },
+                                modifier = Modifier.weight(1f).background(if (active) Color(0xFFB7F36B) else Color(0xFF252830), RoundedCornerShape(8.dp))) {
+                                Text(option, color = if (active) Color(0xFF101114) else Color.White, fontSize = 9.sp, maxLines = 2)
+                            }
                         }
+                        repeat(3 - group.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
-                Text("Arraste sobre a foto para desenhar a máscara. A área selecionada recebe os ajustes locais.", color = Color.White, fontSize = 11.sp)
-                AdjustmentRow("Tamanho do pincel", brushSize, 0.01f..0.12f, { brushSize = it }, "%.2f")
-                AdjustmentRow("Exposição local", localMaskExposure, -2f..2f, { localMaskExposure = it }, "%.1f")
-                AdjustmentRow("Saturação local", localMaskSaturation, 0f..2f, { localMaskSaturation = it }, "%.2f")
+                Text(maskStatus, color = Color(0xFFB7F36B), fontSize = 10.sp)
+                if (selectedMask == "Pincel") {
+                    Text("Pincele diretamente sobre a foto para definir a área.", color = Color.White, fontSize = 11.sp)
+                    AdjustmentRow("Tamanho", brushSize, 0.01f..0.12f, { brushSize = it }, "%.2f")
+                } else if (selectedMask == "Degradê linear" || selectedMask == "Degradê radial") {
+                    Text("Arraste na foto para posicionar e dimensionar o degradê.", color = Color.White, fontSize = 11.sp)
+                } else if (selectedMask == "Gama de cores") {
+                    Text("Matiz-alvo da seleção", color = Color.White, fontSize = 10.sp)
+                    AdjustmentRow("Matiz", colorRangeHue, 0f..360f, { colorRangeHue = it }, "%.0f°")
+                } else if (selectedMask == "Intervalo de profundidade") {
+                    Text("Requer uma foto com mapa de profundidade. Sem esses dados, a máscara não será inventada.", color = Color(0xFFFBBF24), fontSize = 10.sp)
+                } else {
+                    Text("A seleção é calculada automaticamente. Assunto e fundo usam segmentação de pessoa; céu é estimado por cor e posição.", color = Color.White, fontSize = 10.sp)
+                }
+                Text("AJUSTES APLICADOS SOMENTE NA MÁSCARA", color = Color(0xFFB7F36B), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                AdjustmentRow("Exposição", localMaskExposure, -2f..2f, { localMaskExposure = it }, "%.1f")
+                AdjustmentRow("Saturação", localMaskSaturation, 0f..2f, { localMaskSaturation = it }, "%.2f")
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    TextButton(onClick = { clearCurrentMask() }) { Text("Limpar máscara", color = Color(0xFFB7F36B)) }
-                    TextButton(onClick = { localMaskExposure = 0.7f; localMaskSaturation = 1.15f; brushSize = 0.045f }) {
+                    TextButton(onClick = { clearCurrentMask(); maskedPreviewBitmap = null }) { Text("Limpar máscara", color = Color(0xFFB7F36B)) }
+                    TextButton(onClick = { localMaskExposure = 0f; localMaskSaturation = 1f; brushSize = 0.045f }) {
                         Text("Redefinir ajustes", color = Color(0xFFB7F36B))
                     }
                 }
-                Text(if (selectedKind == "Foto selecionada") "Máscara ativa: $selectedMask • desenhe diretamente na prévia acima." else "Abra uma foto para usar as máscaras. Vídeos ainda não recebem máscaras nesta versão.", color = Color(0xFF858A94), fontSize = 10.sp)
-                Text("A separação automática de pessoas está disponível em Ferramentas de IA. Seleções específicas de céu e objetos serão integradas com motores próprios.", color = Color(0xFF858A94), fontSize = 10.sp)
+                Text(if (selectedKind == "Foto selecionada") "Máscara ativa: $selectedMask" else "Abra uma foto para usar as máscaras.", color = Color(0xFF858A94), fontSize = 10.sp)
             }
             AccordionSection("FERRAMENTAS DE IA", "Segmentação real de pessoas e efeitos inteligentes", aiExpanded, { aiExpanded = !aiExpanded }) {
                 AiEffectsStudio(
@@ -803,7 +855,7 @@ private fun PhotoLabHome() {
                     Text("Restaurar foto original", color = Color(0xFFB7F36B))
                 }
             }
-            Text("Prévia de edição. A exportação final em resolução total de fotos e vídeos será implementada em uma etapa posterior.", color = Color(0xFF858A94), fontSize = 10.sp)
+            Text("A prévia aplica Mix de Cores, nitidez, redução de ruído e efeitos compatíveis. A exportação em resolução total será refinada em etapa própria.", color = Color(0xFF858A94), fontSize = 10.sp)
         }
     }
 
