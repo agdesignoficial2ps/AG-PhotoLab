@@ -155,7 +155,8 @@ fun applyLocalMask(
 internal suspend fun createAutomaticSelectionMask(
     context: Context,
     source: Bitmap,
-    type: String
+    type: String,
+    targetHue: Float = 210f
 ): Pair<FloatArray, Pair<Int, Int>>? = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
     val maxSide = 900
     val scale = minOf(1f, maxSide.toFloat() / maxOf(source.width, source.height))
@@ -219,7 +220,7 @@ internal suspend fun createAutomaticSelectionMask(
                         else -> 60f * ((rr - gg) / d + 4f)
                     }
                     if (hue < 0f) hue += 360f
-                    val raw = kotlin.math.abs(hue - 210f)
+                    val raw = kotlin.math.abs(hue - targetHue)
                     val dist = minOf(raw, 360f - raw)
                     mask[i] = (1f - dist / 48f).coerceIn(0f, 1f) * (d * 3.2f).coerceIn(0f, 1f)
                 }
