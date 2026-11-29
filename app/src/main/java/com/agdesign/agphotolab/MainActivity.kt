@@ -438,7 +438,7 @@ private fun PhotoLabHome() {
     if (showReferenceLut) {
         ReferenceLutStudio(onBack = { showReferenceLut = false })
     } else if (showAiEffects) {
-        AiEffectsStudio(onBack = { showAiEffects = false })
+        AiEffectsStudio(onBack = { showAiEffects = false }, sourceBitmap = previewBitmap)
     } else {
     Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF101114)) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
