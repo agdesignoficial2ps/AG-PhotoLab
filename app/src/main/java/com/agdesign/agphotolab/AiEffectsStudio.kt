@@ -190,7 +190,8 @@ fun AiEffectsStudio(onBack: () -> Unit, sourceBitmap: Bitmap? = null, embedded: 
                     Text("${(strength * 100).toInt()}%", color = AiLime, fontSize = 11.sp, modifier = Modifier.weight(1f))
                     TextButton(onClick = { strength = 0.65f; applied = false }) { Text("Redefinir", color = AiLime) }
                 }
-                val realPersonEffect = !videoFolder && selectedEffect in listOf("Remover fundo", "Desfoque de fundo", "Trocar fundo")\n                val canRunEffect = realPersonEffect || (!videoFolder && cloudAvailable)
+                val realPersonEffect = !videoFolder && selectedEffect in listOf("Remover fundo", "Desfoque de fundo", "Trocar fundo")
+                val canRunEffect = realPersonEffect || (!videoFolder && cloudAvailable)
                 Button(
                     onClick = { applied = true; onApplyEffect(selectedEffect, strength) },
                     enabled = canRunEffect,
@@ -202,6 +203,8 @@ fun AiEffectsStudio(onBack: () -> Unit, sourceBitmap: Bitmap? = null, embedded: 
                 Text(
                     if (realPersonEffect)
                         "Este recurso usa segmentação real de pessoas no aparelho. Trocar fundo usa um cenário azul em degradê nesta primeira versão. A precisão depende da foto e da iluminação."
+                    else if (cloudAvailable && !videoFolder)
+                        "Este efeito será enviado ao servidor seguro do AG-PhotoLab para processamento generativo. O servidor configurado precisa oferecer este efeito."
                     else if (selectedEffect.contains("céu", true))
                         "A troca de céu ainda precisa de um modelo específico de segmentação de céu e geração/composição. Não está ativa nesta versão."
                     else if (selectedEffect.contains("pessoa", true) || selectedEffect.contains("objeto", true))
