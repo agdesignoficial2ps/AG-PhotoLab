@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -92,7 +94,7 @@ fun ReferenceLutStudio(onBack: () -> Unit) {
     }
 
     Column(
-        Modifier.fillMaxSize().background(Color(0xFF101114)).padding(14.dp),
+        Modifier.fillMaxSize().background(Color(0xFF101114)).verticalScroll(rememberScrollState()).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
@@ -105,13 +107,13 @@ fun ReferenceLutStudio(onBack: () -> Unit) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("FOTO BASE", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                ImageTile(baseBitmap, "Foto que receberá o tratamento")
+                ImageTile(baseBitmap, "Foto que receberá o tratamento", Modifier.fillMaxWidth().height(110.dp))
                 Button(onClick = { basePicker.launch(arrayOf("image/*")) }, modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(containerColor = Panel)) { Text("Escolher foto") }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("REFERÊNCIA DE COR", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                ImageTile(referenceBitmap, "Foto com o visual de cores desejado")
+                ImageTile(referenceBitmap, "Foto com o visual de cores desejado", Modifier.fillMaxWidth().height(110.dp))
                 Button(onClick = { referencePicker.launch(arrayOf("image/*")) }, modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(containerColor = Panel)) { Text("Escolher referência") }
             }
