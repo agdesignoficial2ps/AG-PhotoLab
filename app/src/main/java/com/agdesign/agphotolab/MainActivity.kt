@@ -573,8 +573,8 @@ private fun buildAdjustmentMatrix(
 ): ColorMatrix {
     val exposureFactor = Math.pow(2.0, exposure.toDouble()).toFloat()
     val scale = exposureFactor * contrast
-    val offset = 128f * (1f - contrast)
-    val effectiveSaturation = (saturation + vibrance * (1f - saturation) * 0.55f).coerceIn(0f, 2.5f)
+    val offset = 128f * (1f - contrast) * exposureFactor
+    val effectiveSaturation = (saturation + vibrance * (1f - saturation * 0.65f) * 0.65f).coerceIn(0f, 2.5f)
     val inverse = 1f - effectiveSaturation
     val red = 0.213f * inverse
     val green = 0.715f * inverse
