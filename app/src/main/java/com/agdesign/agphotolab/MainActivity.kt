@@ -164,15 +164,6 @@ private fun PhotoLabHome() {
         val uri = selectedUri ?: return@LaunchedEffect
         previewBitmap = withContext(Dispatchers.IO) {
             runCatching {
-                if (masksExpanded && selectedKind == "Foto selecionada" && selectedMask in listOf("Pincel", "Linear", "Radial")) {
-                    LocalMaskOverlay(
-                        type = selectedMask, points = currentMaskPoints, start = maskStart, end = maskEnd,
-                        brushRadius = brushSize * 1000f,
-                        onBrushPoint = { p -> maskPoints.add(p) },
-                        onShapeStart = { p -> maskStart = p; maskEnd = p },
-                        onShapeEnd = { p -> maskEnd = p }
-                    )
-                }
                 if (selectedKind == "Vídeo selecionado") {
                     val retriever = MediaMetadataRetriever()
                     try {
@@ -258,6 +249,15 @@ private fun PhotoLabHome() {
                     contentScale = ContentScale.Fit,
                     colorFilter = ColorFilter.colorMatrix(buildAdjustmentMatrix(exposure, contrast, saturation, temperature, tint, vibrance, curveMaster, curveRed, curveGreen, curveBlue))
                 )
+                if (masksExpanded && selectedKind == "Foto selecionada" && selectedMask in listOf("Pincel", "Linear", "Radial")) {
+                    LocalMaskOverlay(
+                        type = selectedMask, points = currentMaskPoints, start = maskStart, end = maskEnd,
+                        brushRadius = brushSize * 1000f,
+                        onBrushPoint = { p -> maskPoints.add(p) },
+                        onShapeStart = { p -> maskStart = p; maskEnd = p },
+                        onShapeEnd = { p -> maskEnd = p }
+                    )
+                }
                 if (selectedKind == "Vídeo selecionado") {
                     Text("VÍDEO • MINIATURA", modifier = Modifier.align(Alignment.BottomStart)
                         .background(Color(0xCC101114), RoundedCornerShape(8.dp)).padding(8.dp),
