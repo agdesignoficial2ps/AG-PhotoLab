@@ -24,7 +24,7 @@ internal data class AiProviderAvailability(
 )
 
 internal object AiEngineRouter {
-    private val localEffects = setOf("Remover fundo", "Desfoque de fundo", "Trocar fundo")
+    private val localEffects = setOf("Remover fundo", "Desfoque de fundo", "Trocar fundo", "Redução de ruído", "Nitidez inteligente", "Color grade inteligente", "Luz de estúdio")
 
     fun availability(): AiProviderAvailability = AiProviderAvailability(
         localPersonSegmentation = true,
@@ -42,7 +42,7 @@ internal object AiEngineRouter {
         val cloudUrl = BuildConfig.AI_BACKEND_URL.trim()
 
         if (mode == AiProviderMode.LOCAL_FIRST && canRunLocal) {
-            return applyPersonSegmentationEffect(context, source, effectName, strength)
+            return applyLocalAiPhotoEffect(context, source, effectName, strength)
         }
 
         if (cloudUrl.isNotBlank()) {
@@ -50,7 +50,7 @@ internal object AiEngineRouter {
         }
 
         if (canRunLocal) {
-            return applyPersonSegmentationEffect(context, source, effectName, strength)
+            return applyLocalAiPhotoEffect(context, source, effectName, strength)
         }
 
         throw IllegalStateException(
