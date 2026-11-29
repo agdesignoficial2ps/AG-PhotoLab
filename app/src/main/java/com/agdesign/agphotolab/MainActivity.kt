@@ -492,7 +492,7 @@ private fun PhotoLabHome() {
             Text(selectedKind, color = Color(0xFFB7F36B), fontSize = 12.sp)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = {
-                    val source = aiProcessedBitmap ?: maskedPreviewBitmap ?: mixPreviewBitmap ?: lutPreviewBitmap ?: previewBitmap
+                    val source = aiProcessedBitmap ?: maskedPreviewBitmap ?: detailPreviewBitmap ?: mixPreviewBitmap ?: lutPreviewBitmap ?: previewBitmap
                     if (source == null || selectedKind != "Foto selecionada") {
                         exportStatus = "Selecione uma foto antes de exportar."
                     } else {
