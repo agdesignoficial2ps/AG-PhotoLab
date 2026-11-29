@@ -238,6 +238,8 @@ private fun PhotoLabHome() {
     }
     fun applyLook(look: ColorLook) {
         selectedLook = look.name
+        activeLut = null
+        lutPreviewBitmap = null
         exposure = look.exposure
         contrast = look.contrast
         saturation = look.saturation
@@ -284,7 +286,7 @@ private fun PhotoLabHome() {
                 if (masksExpanded && selectedKind == "Foto selecionada" && selectedMask in listOf("Pincel", "Linear", "Radial")) {
                     LocalMaskOverlay(
                         type = selectedMask, points = currentMaskPoints, start = maskStart, end = maskEnd,
-                        brushRadius = brushSize * 1000f,
+                        brushRadius = brushSize,
                         onBrushPoint = { p -> maskPoints.add(p) },
                         onShapeStart = { p -> maskStart = p; maskEnd = p },
                         onShapeEnd = { p -> maskEnd = p }
@@ -321,16 +323,8 @@ private fun PhotoLabHome() {
     @Composable
     fun looksPanel(modifier: Modifier = Modifier) {
         Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("LOOKS PROFISSIONAIS", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                professionalLooks.forEach { look ->
-                    val active = selectedLook == look.name
-                    TextButton(onClick = { applyLook(look) }, modifier = Modifier.background(
-                        if (active) Color(0xFFB7F36B) else Color(0xFF252830), RoundedCornerShape(10.dp))) {
-                        Text(look.name, color = if (active) Color(0xFF101114) else Color.White, fontSize = 11.sp,
-                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium)
-                    }
-                }
+            LutLibraryPanel(source = previewBitmap, selectedName = selectedLook) { preset ->
+                applyLook(ColorLook(preset.name, preset.exposure, preset.contrast, preset.saturation, preset.temperature, preset.tint))
             }
         }
     }
@@ -365,6 +359,8 @@ private fun PhotoLabHome() {
             }
             AccordionSection("COR", "Temperatura, matiz e intensidade", colorExpanded, { colorExpanded = !colorExpanded }) {
                 looksPanel()
+                Text("CORREÇÃO MANUAL • PRÉVIA EM TEMPO REAL", color = Color(0xFFB7F36B), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text("Os ajustes abaixo atualizam a imagem selecionada imediatamente.", color = Color(0xFF858A94), fontSize = 10.sp)
                 Text("INTENSIDADE E EQUILÍBRIO", color = Color(0xFFB7F36B), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 AdjustmentRow("Saturação", saturation, 0f..2f, { saturation = it; selectedLook = "Personalizado" }, "%.2f")
                 AdjustmentRow("Vivacidade", vibrance, -1f..1f, { vibrance = it; selectedLook = "Personalizado" }, "%.2f")
