@@ -71,6 +71,8 @@ private fun PhotoLabHome() {
     var exposure by remember { mutableFloatStateOf(0f) }
     var contrast by remember { mutableFloatStateOf(1f) }
     var saturation by remember { mutableFloatStateOf(1f) }
+    var temperature by remember { mutableFloatStateOf(0f) }
+    var tint by remember { mutableFloatStateOf(0f) }
 
     val imagePicker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia()
@@ -120,7 +122,7 @@ private fun PhotoLabHome() {
                     Text("AG PHOTOLAB", color = Color(0xFFB7F36B), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     Text("Estúdio de imagem", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
                 }
-                Text("0.1.1", color = Color(0xFF858A94), fontSize = 12.sp)
+                Text("0.2.0", color = Color(0xFF858A94), fontSize = 12.sp)
             }
 
             Box(
@@ -136,7 +138,7 @@ private fun PhotoLabHome() {
                         contentDescription = "Pré-visualização da mídia selecionada",
                         modifier = Modifier.fillMaxSize().padding(6.dp),
                         contentScale = ContentScale.Fit,
-                        colorFilter = ColorFilter.colorMatrix(buildAdjustmentMatrix(exposure, contrast, saturation))
+                        colorFilter = ColorFilter.colorMatrix(buildAdjustmentMatrix(exposure, contrast, saturation, temperature, tint))
                     )
                     if (selectedKind == "Vídeo selecionado") {
                         Text(
@@ -184,6 +186,8 @@ private fun PhotoLabHome() {
                     exposure = 0f
                     contrast = 1f
                     saturation = 1f
+                    temperature = 0f
+                    tint = 0f
                 }) {
                     Text("Redefinir", color = Color(0xFFB7F36B), fontSize = 12.sp)
                 }
@@ -191,11 +195,13 @@ private fun PhotoLabHome() {
             AdjustmentRow("Exposição", exposure, -2f..2f, { exposure = it }, "%.1f")
             AdjustmentRow("Contraste", contrast, 0f..2f, { contrast = it }, "%.2f")
             AdjustmentRow("Saturação", saturation, 0f..2f, { saturation = it }, "%.2f")
+            AdjustmentRow("Temperatura", temperature, -100f..100f, { temperature = it }, "%.0f")
+            AdjustmentRow("Matiz", tint, -100f..100f, { tint = it }, "%.0f")
             Text(
                 if (selectedKind == "Vídeo selecionado") {
                     "Os ajustes são aplicados à miniatura. A edição e exportação do vídeo serão implementadas em uma etapa própria."
                 } else {
-                    "Ajustes aplicados em tempo real à prévia. A exportação da foto será adicionada na próxima etapa."
+                    "Exposição, contraste, saturação, temperatura e matiz atuam na prévia. A exportação da foto será adicionada em uma próxima etapa."
                 },
                 color = Color(0xFF858A94),
                 fontSize = 11.sp
