@@ -553,7 +553,7 @@ private fun PhotoLabHome() {
                         Text("Estúdio de imagem", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                     }
                     TextButton(onClick = { showReferenceLut = true }) { Text("LUT IA", color = Color(0xFFB7F36B), fontWeight = FontWeight.Bold) }
-                    Text("0.6.0", color = Color(0xFF858A94), fontSize = 12.sp)
+                    Text("0.7.0", color = Color(0xFF858A94), fontSize = 12.sp)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                     listOf("Clássico", "Estúdio", "Personalizado").forEach { mode ->
