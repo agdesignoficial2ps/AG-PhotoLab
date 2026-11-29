@@ -198,6 +198,13 @@ private fun PhotoLabHome() {
         } else null
     }
 
+    var lightingExpanded by rememberSaveable { mutableStateOf(true) }
+    var colorExpanded by rememberSaveable { mutableStateOf(true) }
+    var lutExpanded by rememberSaveable { mutableStateOf(false) }
+    var curvesExpanded by rememberSaveable { mutableStateOf(false) }
+    var masksExpanded by rememberSaveable { mutableStateOf(false) }
+    var aiExpanded by rememberSaveable { mutableStateOf(false) }
+    var selectedMask by rememberSaveable { mutableStateOf("Pincel") }
     val currentMaskPoints = maskPoints.toList()
     LaunchedEffect(previewBitmap, lutPreviewBitmap, selectedMask, currentMaskPoints, maskStart, maskEnd, brushSize, localMaskExposure, localMaskSaturation) {
         val source = lutPreviewBitmap ?: previewBitmap
@@ -314,13 +321,6 @@ private fun PhotoLabHome() {
         }
     }
 
-    var lightingExpanded by rememberSaveable { mutableStateOf(true) }
-    var colorExpanded by rememberSaveable { mutableStateOf(true) }
-    var lutExpanded by rememberSaveable { mutableStateOf(false) }
-    var curvesExpanded by rememberSaveable { mutableStateOf(false) }
-    var masksExpanded by rememberSaveable { mutableStateOf(false) }
-    var aiExpanded by rememberSaveable { mutableStateOf(false) }
-    var selectedMask by rememberSaveable { mutableStateOf("Pincel") }
     val maskPoints = remember { mutableStateListOf<Offset>() }
     var maskStart by remember { mutableStateOf<Offset?>(null) }
     var maskEnd by remember { mutableStateOf<Offset?>(null) }
