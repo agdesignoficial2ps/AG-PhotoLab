@@ -115,6 +115,9 @@ private fun PhotoLabHome() {
     var previewBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var aiProcessedBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var aiProcessing by remember { mutableStateOf(false) }
+    var autoRetouchProcessing by remember { mutableStateOf(false) }
+    var autoRetouchStrength by rememberSaveable { mutableFloatStateOf(50f) }
+    var autoRetouchStatus by remember { mutableStateOf("Escolha uma foto e aplique um retoque automático.") }
     var aiStatus by remember { mutableStateOf("Selecione uma foto para usar a segmentação por IA.") }
     val aiScope = rememberCoroutineScope()
     var manualRotation by rememberSaveable { mutableStateOf(0) }
@@ -295,6 +298,7 @@ private fun PhotoLabHome() {
     var lightingExpanded by rememberSaveable { mutableStateOf(true) }
     var colorExpanded by rememberSaveable { mutableStateOf(true) }
     var colorMixExpanded by rememberSaveable { mutableStateOf(false) }
+    var autoRetouchExpanded by rememberSaveable { mutableStateOf(true) }
     var effectsExpanded by rememberSaveable { mutableStateOf(false) }
     var detailExpanded by rememberSaveable { mutableStateOf(false) }
     var lutExpanded by rememberSaveable { mutableStateOf(false) }
@@ -525,6 +529,79 @@ private fun PhotoLabHome() {
                         vibrance = 0f
                         curveMaster = 1f; curveRed = 1f; curveGreen = 1f; curveBlue = 1f
                     }) { Text("Redefinir ajustes", color = Color(0xFFB7F36B)) }
+                }
+            }
+            AccordionSection("RETOQUE AUTOMÁTICO", "Tratamento profissional em um toque, sem IA", autoRetouchExpanded, { autoRetouchExpanded = !autoRetouchExpanded }) {
+                Text("PROCESSAMENTO LOCAL • NÃO USA IA NEM INTERNET", color = Color(0xFFB7F36B), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text("Escolha a intensidade e aplique uma melhoria automática na foto.", color = Color(0xFF858A94), fontSize = 11.sp)
+                AdjustmentRow("Intensidade", autoRetouchStrength, 0f..100f, { autoRetouchStrength = it }, "%.0f")
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Button(
+                        onClick = {
+                            val source = previewBitmap
+                            if (source != null && !autoRetouchProcessing) {
+                                autoRetouchProcessing = true
+                                autoRetouchStatus = "Limpando pele..."
+                                aiScope.launch {
+                                    val result = withContext(Dispatchers.Default) { runCatching { applyAutoRetouch(source, autoRetouchStrength / 100f, "skin") }.getOrNull() }
+                                    aiProcessedBitmap = result
+                                    autoRetouchStatus = if (result != null) "Limpeza de pele aplicada." else "Não foi possível processar esta foto."
+                                    autoRetouchProcessing = false
+                                }
+                            } else autoRetouchStatus = "Selecione uma foto primeiro."
+                        }, modifier = Modifier.weight(1f), enabled = !autoRetouchProcessing
+                    ) { Text("Limpeza de pele", fontSize = 10.sp) }
+                    Button(
+                        onClick = {
+                            val source = previewBitmap
+                            if (source != null && !autoRetouchProcessing) {
+                                autoRetouchProcessing = true
+                                autoRetouchStatus = "Aplicando nitidez..."
+                                aiScope.launch {
+                                    val result = withContext(Dispatchers.Default) { runCatching { applyAutoRetouch(source, autoRetouchStrength / 100f, "sharp") }.getOrNull() }
+                                    aiProcessedBitmap = result
+                                    autoRetouchStatus = if (result != null) "Nitidez inteligente aplicada." else "Não foi possível processar esta foto."
+                                    autoRetouchProcessing = false
+                                }
+                            } else autoRetouchStatus = "Selecione uma foto primeiro."
+                        }, modifier = Modifier.weight(1f), enabled = !autoRetouchProcessing
+                    ) { Text("Nitidez inteligente", fontSize = 10.sp) }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Button(
+                        onClick = {
+                            val source = previewBitmap
+                            if (source != null && !autoRetouchProcessing) {
+                                autoRetouchProcessing = true
+                                autoRetouchStatus = "Reduzindo ruído..."
+                                aiScope.launch {
+                                    val result = withContext(Dispatchers.Default) { runCatching { applyAutoRetouch(source, autoRetouchStrength / 100f, "noise") }.getOrNull() }
+                                    aiProcessedBitmap = result
+                                    autoRetouchStatus = if (result != null) "Redução de ruído aplicada." else "Não foi possível processar esta foto."
+                                    autoRetouchProcessing = false
+                                }
+                            } else autoRetouchStatus = "Selecione uma foto primeiro."
+                        }, modifier = Modifier.weight(1f), enabled = !autoRetouchProcessing
+                    ) { Text("Redução de ruído", fontSize = 10.sp) }
+                    Button(
+                        onClick = {
+                            val source = previewBitmap
+                            if (source != null && !autoRetouchProcessing) {
+                                autoRetouchProcessing = true
+                                autoRetouchStatus = "Executando retoque profissional..."
+                                aiScope.launch {
+                                    val result = withContext(Dispatchers.Default) { runCatching { applyAutoRetouch(source, autoRetouchStrength / 100f, "pro") }.getOrNull() }
+                                    aiProcessedBitmap = result
+                                    autoRetouchStatus = if (result != null) "Retoque profissional aplicado." else "Não foi possível processar esta foto."
+                                    autoRetouchProcessing = false
+                                }
+                            } else autoRetouchStatus = "Selecione uma foto primeiro."
+                        }, modifier = Modifier.weight(1f), enabled = !autoRetouchProcessing
+                    ) { Text("Retoque profissional", fontSize = 10.sp) }
+                }
+                Text(if (autoRetouchProcessing) "Processando..." else autoRetouchStatus, color = Color(0xFFB7F36B), fontSize = 11.sp)
+                TextButton(onClick = { aiProcessedBitmap = null; autoRetouchStatus = "Retoque removido; prévia original restaurada." }) {
+                    Text("Remover retoque", color = Color(0xFFB7F36B))
                 }
             }
             AccordionSection("EFEITOS", "Textura, atmosfera, vinheta e granulado", effectsExpanded, { effectsExpanded = !effectsExpanded }) {
@@ -839,6 +916,46 @@ private fun buildAdjustmentMatrix(
     )
 }
 
+
+private fun applyAutoRetouch(source: Bitmap, strength: Float, mode: String): Bitmap {
+    val w = source.width
+    val h = source.height
+    val input = IntArray(w * h)
+    source.getPixels(input, 0, w, 0, 0, w, h)
+    val output = input.copyOf()
+    val amount = strength.coerceIn(0f, 1f)
+    if (amount <= 0f) return source.copy(Bitmap.Config.ARGB_8888, true)
+    for (y in 1 until h - 1) {
+        for (x in 1 until w - 1) {
+            val i = y * w + x
+            val center = input[i]
+            val cr = android.graphics.Color.red(center).toFloat()
+            val cg = android.graphics.Color.green(center).toFloat()
+            val cb = android.graphics.Color.blue(center).toFloat()
+            var sr = 0f; var sg = 0f; var sb = 0f
+            var count = 0
+            for (dy in -1..1) for (dx in -1..1) {
+                val p = input[(y + dy) * w + x + dx]
+                sr += android.graphics.Color.red(p); sg += android.graphics.Color.green(p); sb += android.graphics.Color.blue(p); count++
+            }
+            val br = sr / count; val bg = sg / count; val bb = sb / count
+            val blend = when (mode) {
+                "skin" -> amount * 0.38f
+                "noise" -> amount * 0.62f
+                "sharp" -> 0f
+                else -> amount * 0.28f
+            }
+            val sharpen = if (mode == "sharp" || mode == "pro") amount * 0.75f else 0f
+            fun channel(c: Float, blur: Float): Int =
+                (c + (c - blur) * sharpen - (c - blur) * blend).toInt().coerceIn(0, 255)
+            output[i] = android.graphics.Color.argb(
+                android.graphics.Color.alpha(center),
+                channel(cr, br), channel(cg, bg), channel(cb, bb)
+            )
+        }
+    }
+    return Bitmap.createBitmap(output, w, h, Bitmap.Config.ARGB_8888)
+}
 
 private fun applyHslColorMix(source: Bitmap, hueAdjustments: List<Float>, saturationAdjustments: List<Float>, luminanceAdjustments: List<Float>): Bitmap {
     if (hueAdjustments.all { it == 0f } && saturationAdjustments.all { it == 0f } && luminanceAdjustments.all { it == 0f }) return source
