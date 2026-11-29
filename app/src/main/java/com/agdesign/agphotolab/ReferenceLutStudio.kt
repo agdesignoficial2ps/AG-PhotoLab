@@ -59,6 +59,12 @@ fun ReferenceLutStudio(onBack: () -> Unit) {
     var tint by remember { mutableFloatStateOf(0f) }
     var contrast by remember { mutableFloatStateOf(1f) }
     var saturation by remember { mutableFloatStateOf(1f) }
+    var redBalance by remember { mutableFloatStateOf(0f) }
+    var greenBalance by remember { mutableFloatStateOf(0f) }
+    var blueBalance by remember { mutableFloatStateOf(0f) }
+    var blueSaturation by remember { mutableFloatStateOf(0f) }
+    var skinSaturation by remember { mutableFloatStateOf(0f) }
+    var greenSaturation by remember { mutableFloatStateOf(0f) }
     var status by remember { mutableStateOf("Adicione a foto base e a referência de cores.") }
 
     fun loadBitmap(uri: android.net.Uri, onLoaded: (Bitmap?) -> Unit) {
@@ -128,7 +134,7 @@ fun ReferenceLutStudio(onBack: () -> Unit) {
                     status = "Analisando cores e construindo LUT..."
                     Thread {
                         val lut = runCatching {
-                            ReferenceColorMatcher.createLut(base, ref, strength, temperature, tint, contrast, saturation)
+                            ReferenceColorMatcher.createLut(base, ref, strength, temperature, tint, contrast, saturation, redBalance, greenBalance, blueBalance, blueSaturation, skinSaturation, greenSaturation)
                         }.getOrNull()
                         val preview = if (lut != null) runCatching { lut.applyTo(base) }.getOrNull() else null
                         android.os.Handler(android.os.Looper.getMainLooper()).post {
@@ -151,6 +157,15 @@ fun ReferenceLutStudio(onBack: () -> Unit) {
         ReferenceSlider("Matiz", tint, -100f..100f, { tint = it })
         ReferenceSlider("Contraste", contrast, 0.5f..1.8f, { contrast = it })
         ReferenceSlider("Saturação", saturation, 0f..1.8f, { saturation = it })
+        Text("MIXAGEM RGB", color = Lime, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        ReferenceSlider("Vermelho", redBalance, -0.25f..0.25f, { redBalance = it })
+        ReferenceSlider("Verde", greenBalance, -0.25f..0.25f, { greenBalance = it })
+        ReferenceSlider("Azul", blueBalance, -0.25f..0.25f, { blueBalance = it })
+        Text("CORES SELETIVAS", color = Lime, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Text("Ajuste a intensidade de cores específicas sem alterar igualmente toda a imagem.", color = Muted, fontSize = 10.sp)
+        ReferenceSlider("Azul • céu", blueSaturation, -1f..1f, { blueSaturation = it })
+        ReferenceSlider("Laranja • pele", skinSaturation, -1f..1f, { skinSaturation = it })
+        ReferenceSlider("Verde • vegetação", greenSaturation, -1f..1f, { greenSaturation = it })
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             Button(onClick = { cubeSaver.launch("AG-PhotoLab-Reference-Look.cube") }, enabled = generatedLut != null,
                 modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Color(0xFF101114))) {
@@ -187,7 +202,7 @@ private fun ReferenceSlider(label: String, value: Float, range: ClosedFloatingPo
 }
 
 private object ReferenceColorMatcher {
-    fun createLut(base: Bitmap, reference: Bitmap, strength: Float, temperature: Float, tint: Float, contrast: Float, saturation: Float): CubeLut {
+    fun createLut(base: Bitmap, reference: Bitmap, strength: Float, temperature: Float, tint: Float, contrast: Float, saturation: Float, redBalance: Float, greenBalance: Float, blueBalance: Float, blueSaturation: Float, skinSaturation: Float, greenSaturation: Float): CubeLut {
         val baseStats = stats(base)
         val refStats = stats(reference)
         val size = 33
@@ -197,13 +212,19 @@ private object ReferenceColorMatcher {
             val input = floatArrayOf(r / 32f, g / 32f, b / 32f)
             val lum = 0.213f * input[0] + 0.715f * input[1] + 0.072f * input[2]
             val out = FloatArray(3)
+            val blueWeight = (input[2] - maxOf(input[0], input[1]) * 0.72f).coerceIn(0f, 1f)
+            val skinWeight = ((input[0] - input[2] * 1.10f).coerceIn(0f, 1f) *
+                (1f - kotlin.math.abs(input[1] - input[0] * 0.72f)).coerceIn(0f, 1f))
+            val greenWeight = (input[1] - maxOf(input[0], input[2]) * 0.72f).coerceIn(0f, 1f)
+            val selectiveSat = (1f + blueWeight * blueSaturation + skinWeight * skinSaturation + greenWeight * greenSaturation).coerceIn(0f, 2f)
+            val balances = floatArrayOf(redBalance, greenBalance, blueBalance)
             for (c in 0..2) {
                 val matched = ((input[c] - baseStats.first[c]) * (refStats.second[c] / baseStats.second[c].coerceAtLeast(0.025f)) + refStats.first[c])
                 val mixed = input[c] + (matched - input[c]) * strength.coerceIn(0f, 1.5f)
-                val sat = lum + (mixed - lum) * saturation
+                val sat = lum + (mixed - lum) * saturation * selectiveSat
                 val temp = temperature / 100f * if (c == 0) 0.12f else if (c == 2) -0.12f else 0f
                 val tintShift = tint / 100f * if (c == 1) 0.08f else 0f
-                out[c] = (((sat - 0.5f) * contrast + 0.5f) + temp + tintShift).coerceIn(0f, 1f)
+                out[c] = ((((sat - 0.5f) * contrast + 0.5f) + temp + tintShift) + balances[c]).coerceIn(0f, 1f)
             }
             values[index++] = out[0]; values[index++] = out[1]; values[index++] = out[2]
         }
