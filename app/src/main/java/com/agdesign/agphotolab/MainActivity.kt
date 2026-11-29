@@ -12,6 +12,7 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -51,6 +53,26 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+private data class ColorLook(
+    val name: String,
+    val exposure: Float,
+    val contrast: Float,
+    val saturation: Float,
+    val temperature: Float,
+    val tint: Float
+)
+
+private val professionalLooks = listOf(
+    ColorLook("Original", 0f, 1f, 1f, 0f, 0f),
+    ColorLook("Cinematic", -0.15f, 1.18f, 0.86f, 9f, 3f),
+    ColorLook("Teal & Orange", 0.05f, 1.16f, 1.12f, 13f, -5f),
+    ColorLook("Kodak Warm", 0.12f, 1.08f, 0.92f, 22f, 4f),
+    ColorLook("Portra Soft", 0.18f, 0.92f, 0.82f, 12f, 7f),
+    ColorLook("Moody", -0.32f, 1.28f, 0.72f, -7f, -2f),
+    ColorLook("Clean", 0.10f, 1.05f, 1.08f, 2f, 0f),
+    ColorLook("B&W", 0f, 1.12f, 0f, 0f, 0f)
+)
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -73,6 +95,7 @@ private fun PhotoLabHome() {
     var saturation by remember { mutableFloatStateOf(1f) }
     var temperature by remember { mutableFloatStateOf(0f) }
     var tint by remember { mutableFloatStateOf(0f) }
+    var selectedLook by remember { mutableStateOf("Original") }
 
     val imagePicker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia()
@@ -80,6 +103,7 @@ private fun PhotoLabHome() {
         if (uri != null) {
             selectedUri = uri
             selectedKind = "Foto selecionada"
+            selectedLook = "Original"
         }
     }
     val videoPicker = rememberLauncherForActivityResult(
@@ -88,6 +112,7 @@ private fun PhotoLabHome() {
         if (uri != null) {
             selectedUri = uri
             selectedKind = "Vídeo selecionado"
+            selectedLook = "Original"
         }
     }
 
@@ -112,17 +137,26 @@ private fun PhotoLabHome() {
         }
     }
 
+    fun applyLook(look: ColorLook) {
+        selectedLook = look.name
+        exposure = look.exposure
+        contrast = look.contrast
+        saturation = look.saturation
+        temperature = look.temperature
+        tint = look.tint
+    }
+
     Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF101114)) {
         Column(
             modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text("AG PHOTOLAB", color = Color(0xFFB7F36B), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     Text("Estúdio de imagem", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
                 }
-                Text("0.2.0", color = Color(0xFF858A94), fontSize = 12.sp)
+                Text("0.3.0", color = Color(0xFF858A94), fontSize = 12.sp)
             }
 
             Box(
@@ -176,6 +210,30 @@ private fun PhotoLabHome() {
                 ) { Text("Abrir vídeo") }
             }
 
+            Text("LOOKS PROFISSIONAIS", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                professionalLooks.forEach { look ->
+                    val active = selectedLook == look.name
+                    TextButton(
+                        onClick = { applyLook(look) },
+                        modifier = Modifier.background(
+                            if (active) Color(0xFFB7F36B) else Color(0xFF252830),
+                            RoundedCornerShape(10.dp)
+                        )
+                    ) {
+                        Text(
+                            look.name,
+                            color = if (active) Color(0xFF101114) else Color.White,
+                            fontSize = 11.sp,
+                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium
+                        )
+                    }
+                }
+            }
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
@@ -183,28 +241,20 @@ private fun PhotoLabHome() {
                 Text("AJUSTES DE COR", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.weight(1f))
                 TextButton(onClick = {
-                    exposure = 0f
-                    contrast = 1f
-                    saturation = 1f
-                    temperature = 0f
-                    tint = 0f
+                    applyLook(professionalLooks.first())
                 }) {
                     Text("Redefinir", color = Color(0xFFB7F36B), fontSize = 12.sp)
                 }
             }
-            AdjustmentRow("Exposição", exposure, -2f..2f, { exposure = it }, "%.1f")
-            AdjustmentRow("Contraste", contrast, 0f..2f, { contrast = it }, "%.2f")
-            AdjustmentRow("Saturação", saturation, 0f..2f, { saturation = it }, "%.2f")
-            AdjustmentRow("Temperatura", temperature, -100f..100f, { temperature = it }, "%.0f")
-            AdjustmentRow("Matiz", tint, -100f..100f, { tint = it }, "%.0f")
+            AdjustmentRow("Exposição", exposure, -2f..2f, { exposure = it; selectedLook = "Personalizado" }, "%.1f")
+            AdjustmentRow("Contraste", contrast, 0f..2f, { contrast = it; selectedLook = "Personalizado" }, "%.2f")
+            AdjustmentRow("Saturação", saturation, 0f..2f, { saturation = it; selectedLook = "Personalizado" }, "%.2f")
+            AdjustmentRow("Temperatura", temperature, -100f..100f, { temperature = it; selectedLook = "Personalizado" }, "%.0f")
+            AdjustmentRow("Matiz", tint, -100f..100f, { tint = it; selectedLook = "Personalizado" }, "%.0f")
             Text(
-                if (selectedKind == "Vídeo selecionado") {
-                    "Os ajustes são aplicados à miniatura. A edição e exportação do vídeo serão implementadas em uma etapa própria."
-                } else {
-                    "Exposição, contraste, saturação, temperatura e matiz atuam na prévia. A exportação da foto será adicionada em uma próxima etapa."
-                },
+                "Os looks são pré-ajustes de cor aplicados à prévia. A implementação de LUT 3D real (.cube), processamento em resolução total e exportação será feita na próxima etapa.",
                 color = Color(0xFF858A94),
-                fontSize = 11.sp
+                fontSize = 10.sp
             )
         }
     }
