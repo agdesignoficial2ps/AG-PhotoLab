@@ -117,6 +117,13 @@ private fun PhotoLabHome() {
     var activeLut by remember { mutableStateOf<CubeLut?>(null) }
     var lutPreviewBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var lutStatus by remember { mutableStateOf("Nenhuma LUT externa carregada") }
+    val maskPoints = remember { mutableStateListOf<Offset>() }
+    var maskStart by remember { mutableStateOf<Offset?>(null) }
+    var maskEnd by remember { mutableStateOf<Offset?>(null) }
+    var brushSize by rememberSaveable { mutableFloatStateOf(0.045f) }
+    var localMaskExposure by rememberSaveable { mutableFloatStateOf(0.7f) }
+    var localMaskSaturation by rememberSaveable { mutableFloatStateOf(1.15f) }
+    var maskedPreviewBitmap by remember { mutableStateOf<Bitmap?>(null) }
 
     val imagePicker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia()
