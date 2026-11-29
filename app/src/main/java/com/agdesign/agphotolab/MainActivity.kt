@@ -48,12 +48,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.asImageBitmap
@@ -162,6 +164,15 @@ private fun PhotoLabHome() {
         val uri = selectedUri ?: return@LaunchedEffect
         previewBitmap = withContext(Dispatchers.IO) {
             runCatching {
+                if (masksExpanded && selectedKind == "Foto selecionada" && selectedMask in listOf("Pincel", "Linear", "Radial")) {
+                    LocalMaskOverlay(
+                        type = selectedMask, points = currentMaskPoints, start = maskStart, end = maskEnd,
+                        brushRadius = brushSize * 1000f,
+                        onBrushPoint = { p -> maskPoints.add(p) },
+                        onShapeStart = { p -> maskStart = p; maskEnd = p },
+                        onShapeEnd = { p -> maskEnd = p }
+                    )
+                }
                 if (selectedKind == "Vídeo selecionado") {
                     val retriever = MediaMetadataRetriever()
                     try {
@@ -187,6 +198,20 @@ private fun PhotoLabHome() {
         } else null
     }
 
+    val currentMaskPoints = maskPoints.toList()
+    LaunchedEffect(previewBitmap, lutPreviewBitmap, selectedMask, currentMaskPoints, maskStart, maskEnd, brushSize, localMaskExposure, localMaskSaturation) {
+        val source = lutPreviewBitmap ?: previewBitmap
+        maskedPreviewBitmap = if (source != null && (currentMaskPoints.isNotEmpty() || (maskStart != null && maskEnd != null))) {
+            withContext(Dispatchers.Default) {
+                runCatching { applyLocalMask(source, selectedMask, currentMaskPoints, maskStart, maskEnd, brushSize, localMaskExposure, localMaskSaturation) }.getOrNull()
+            }
+        } else null
+    }
+    fun clearCurrentMask() {
+        maskPoints.clear()
+        maskStart = null
+        maskEnd = null
+    }
     fun applyLook(look: ColorLook) {
         selectedLook = look.name
         exposure = look.exposure
@@ -220,7 +245,7 @@ private fun PhotoLabHome() {
         ) {
             if (previewBitmap != null) {
                 Image(
-                    bitmap = (lutPreviewBitmap ?: previewBitmap)!!.asImageBitmap(),
+                    bitmap = (maskedPreviewBitmap ?: lutPreviewBitmap ?: previewBitmap)!!.asImageBitmap(),
                     contentDescription = "Pré-visualização da mídia selecionada",
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Fit,
@@ -296,6 +321,13 @@ private fun PhotoLabHome() {
     var masksExpanded by rememberSaveable { mutableStateOf(false) }
     var aiExpanded by rememberSaveable { mutableStateOf(false) }
     var selectedMask by rememberSaveable { mutableStateOf("Pincel") }
+    val maskPoints = remember { mutableStateListOf<Offset>() }
+    var maskStart by remember { mutableStateOf<Offset?>(null) }
+    var maskEnd by remember { mutableStateOf<Offset?>(null) }
+    var brushSize by rememberSaveable { mutableFloatStateOf(0.045f) }
+    var localMaskExposure by rememberSaveable { mutableFloatStateOf(0.7f) }
+    var localMaskSaturation by rememberSaveable { mutableFloatStateOf(1.15f) }
+    var maskedPreviewBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var selectedAiTool by rememberSaveable { mutableStateOf("Selecionar assunto") }
 
     @Composable
@@ -344,19 +376,27 @@ private fun PhotoLabHome() {
             }
             AccordionSection("MÁSCARAS", "Seleção localizada e ferramentas de pincel", masksExpanded, { masksExpanded = !masksExpanded }) {
                 Text("TIPO DE MÁSCARA", color = Color(0xFFB7F36B), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                listOf("Selecionar assunto", "Selecionar céu", "Fundo", "Pincel", "Linear", "Radial").chunked(2).forEach { pair ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        pair.forEach { option ->
-                            val active = selectedMask == option
-                            TextButton(onClick = { selectedMask = option }, modifier = Modifier.weight(1f)
-                                .background(if (active) Color(0xFFB7F36B) else Color(0xFF252830), RoundedCornerShape(9.dp))) {
-                                Text(option, color = if (active) Color(0xFF101114) else Color.White, fontSize = 10.sp)
-                            }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    listOf("Pincel", "Linear", "Radial").forEach { option ->
+                        val active = selectedMask == option
+                        TextButton(onClick = { selectedMask = option; clearCurrentMask() }, modifier = Modifier.weight(1f)
+                            .background(if (active) Color(0xFFB7F36B) else Color(0xFF252830), RoundedCornerShape(9.dp))) {
+                            Text(option, color = if (active) Color(0xFF101114) else Color.White, fontSize = 10.sp)
                         }
                     }
                 }
-                Text("Ferramenta selecionada: $selectedMask", color = Color.White, fontSize = 11.sp)
-                Text("A seleção automática de assunto/céu e a pintura real da máscara ainda precisam do motor de segmentação e composição. Esta etapa organiza os tipos de máscara, sem simular uma seleção que ainda não foi aplicada à foto.", color = Color(0xFF858A94), fontSize = 10.sp)
+                Text("Arraste sobre a foto para desenhar a máscara. A área selecionada recebe os ajustes locais.", color = Color.White, fontSize = 11.sp)
+                AdjustmentRow("Tamanho do pincel", brushSize, 0.01f..0.12f, { brushSize = it }, "%.2f")
+                AdjustmentRow("Exposição local", localMaskExposure, -2f..2f, { localMaskExposure = it }, "%.1f")
+                AdjustmentRow("Saturação local", localMaskSaturation, 0f..2f, { localMaskSaturation = it }, "%.2f")
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    TextButton(onClick = { clearCurrentMask() }) { Text("Limpar máscara", color = Color(0xFFB7F36B)) }
+                    TextButton(onClick = { localMaskExposure = 0.7f; localMaskSaturation = 1.15f; brushSize = 0.045f }) {
+                        Text("Redefinir ajustes", color = Color(0xFFB7F36B))
+                    }
+                }
+                Text(if (selectedKind == "Foto selecionada") "Máscara ativa: $selectedMask • desenhe diretamente na prévia acima." else "Abra uma foto para usar as máscaras. Vídeos ainda não recebem máscaras nesta versão.", color = Color(0xFF858A94), fontSize = 10.sp)
+                Text("Seleção automática de assunto, céu e fundo será adicionada quando o motor de segmentação estiver integrado.", color = Color(0xFF858A94), fontSize = 10.sp)
             }
             AccordionSection("FERRAMENTAS DE IA", "Seleções inteligentes e céu", aiExpanded, { aiExpanded = !aiExpanded }) {
                 listOf("Selecionar assunto", "Selecionar céu", "Substituir céu", "Remover fundo").forEach { option ->
