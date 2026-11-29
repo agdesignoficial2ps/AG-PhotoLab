@@ -24,6 +24,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.Slider
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -91,25 +93,35 @@ private val videoAiEffects = listOf(
 )
 
 @Composable
-fun AiEffectsStudio(onBack: () -> Unit, sourceBitmap: Bitmap? = null) {
+fun AiEffectsStudio(onBack: () -> Unit, sourceBitmap: Bitmap? = null, embedded: Boolean = false) {
     var videoFolder by remember { mutableStateOf(false) }
     var selectedEffect by remember { mutableStateOf("") }
-    var expandedGroups by remember { mutableStateOf(setOf("RETRATO E PELE", "PESSOAS E CENA")) }
+    var strength by remember { mutableStateOf(0.65f) }
+    var applied by remember { mutableStateOf(false) }
+    var expandedGroups by remember { mutableStateOf(setOf("RETRATO E PELE", "PESSOAS E CENA", "CENÁRIO E LUZ")) }
     val groups = if (videoFolder) videoAiEffects else photoAiEffects
     val total = groups.sumOf { it.second.size }
 
     Column(
-        Modifier.fillMaxSize().background(Color(0xFF101114)).verticalScroll(rememberScrollState()).padding(14.dp),
+        (if (embedded) Modifier.fillMaxWidth() else Modifier.fillMaxSize())
+            .background(if (embedded) Color.Transparent else Color(0xFF101114))
+            .then(if (embedded) Modifier else Modifier.verticalScroll(rememberScrollState()))
+            .padding(if (embedded) 0.dp else 14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.weight(1f)) {
-                Text("BIBLIOTECA DE IA", color = AiLime, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                Text("Efeitos profissionais", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        if (!embedded) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.weight(1f)) {
+                    Text("BIBLIOTECA DE IA", color = AiLime, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Text("Efeitos profissionais", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                }
+                Button(onClick = onBack, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF30343C))) {
+                    Text("Voltar", color = Color.White)
+                }
             }
-            Button(onClick = onBack, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF30343C))) {
-                Text("Voltar", color = Color.White)
-            }
+        } else {
+            Text("30 EFEITOS • FOTO E VÍDEO", color = AiLime, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text("Escolha um efeito para abrir seus controles e conferir a amostra.", color = AiMuted, fontSize = 11.sp)
         }
         Text("Escolha uma pasta para visualizar os efeitos separados por tipo de mídia.", color = AiMuted, fontSize = 12.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -148,12 +160,12 @@ fun AiEffectsStudio(onBack: () -> Unit, sourceBitmap: Bitmap? = null) {
                         val active = selectedEffect == effect.name
                         Row(
                             Modifier.fillMaxWidth().background(if (active) Color(0xFF303A28) else Color(0xFF252830), RoundedCornerShape(9.dp))
-                                .clickable { selectedEffect = effect.name }.padding(10.dp),
+                                .clickable { selectedEffect = effect.name; strength = 0.65f; applied = false }.padding(10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Box(Modifier.size(width = 76.dp, height = 52.dp).background(Color(0xFF414752), RoundedCornerShape(7.dp)), contentAlignment = Alignment.Center) {
                                 if (sourceBitmap != null) {
-                                    Image(sourceBitmap.asImageBitmap(), "Prévia ilustrativa do efeito", Modifier.fillMaxSize(), contentScale = ContentScale.Crop, colorFilter = ColorFilter.colorMatrix(effectPreviewMatrix(effect.name)))
+                                    Image(sourceBitmap.asImageBitmap(), "Prévia ilustrativa do efeito", Modifier.fillMaxSize(), contentScale = ContentScale.Crop, colorFilter = ColorFilter.colorMatrix(effectPreviewMatrix(effect.name, if (selectedEffect == effect.name) strength else 0.55f)))
                                 } else {
                                     Text("IA", color = AiLime, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                                 }
@@ -169,10 +181,26 @@ fun AiEffectsStudio(onBack: () -> Unit, sourceBitmap: Bitmap? = null) {
             }
         }
         if (selectedEffect.isNotBlank()) {
-            Column(Modifier.fillMaxWidth().background(Color(0xFF202820), RoundedCornerShape(10.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text("EFEITO SELECIONADO", color = AiLime, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Column(Modifier.fillMaxWidth().background(Color(0xFF202820), RoundedCornerShape(10.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Text("PAINEL DE AJUSTE", color = AiLime, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 Text(selectedEffect, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                Text("Prévia ilustrativa baseada na sua foto. A transformação real depende da integração do motor de IA correspondente.", color = AiMuted, fontSize = 11.sp)
+                Text("Intensidade da amostra", color = Color.White, fontSize = 11.sp)
+                Slider(value = strength, onValueChange = { strength = it; applied = false }, valueRange = 0f..1f)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("${(strength * 100).toInt()}%", color = AiLime, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { strength = 0.65f; applied = false }) { Text("Redefinir", color = AiLime) }
+                }
+                Button(onClick = { applied = true }, modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = AiLime, contentColor = Color(0xFF101114))) {
+                    Text(if (applied) "Amostra configurada" else "Aplicar ajuste à amostra")
+                }
+                Text(
+                    if (selectedEffect.contains("fundo", true) || selectedEffect.contains("céu", true) || selectedEffect.contains("pessoa", true) || selectedEffect.contains("objeto", true))
+                        "Este efeito exige segmentação/rastreamento por IA. O painel e a intensidade estão disponíveis, mas o recorte automático ainda depende da integração desse mecanismo."
+                    else
+                        "A amostra é demonstrativa. O processamento final deste efeito será ativado quando seu motor específico estiver integrado.",
+                    color = AiMuted, fontSize = 10.sp
+                )
             }
         }
         Text(
@@ -183,9 +211,9 @@ fun AiEffectsStudio(onBack: () -> Unit, sourceBitmap: Bitmap? = null) {
 }
 
 
-private fun effectPreviewMatrix(name: String): ColorMatrix {
+private fun effectPreviewMatrix(name: String, strength: Float = 1f): ColorMatrix {
     val lower = name.lowercase()
-    val saturation = when {
+    val targetSaturation = when {
         "pele" in lower || "retrato" in lower || "facial" in lower -> 0.88f
         "céu" in lower || "objeto" in lower -> 1.12f
         "ruído" in lower || "nitidez" in lower || "super resolução" in lower -> 0.92f
@@ -193,17 +221,19 @@ private fun effectPreviewMatrix(name: String): ColorMatrix {
         "fundo" in lower || "desfoque" in lower -> 0.96f
         else -> 1.04f
     }
-    val contrast = when {
+    val targetContrast = when {
         "nitidez" in lower || "color grade" in lower || "luz" in lower -> 1.18f
         "pele" in lower || "natural" in lower -> 0.96f
         else -> 1.06f
     }
+    val saturation = 1f + (targetSaturation - 1f) * strength.coerceIn(0f, 1f)
+    val contrast = 1f + (targetContrast - 1f) * strength.coerceIn(0f, 1f)
     val inv = 1f - saturation
     val r = 0.213f * inv
     val g = 0.715f * inv
     val b = 0.072f * inv
-    val warm = if ("pele" in lower || "retrato" in lower || "luz" in lower) 9f else 0f
-    val cool = if ("céu" in lower || "estabilização" in lower || "rastreamento" in lower) 7f else 0f
+    val warm = (if ("pele" in lower || "retrato" in lower || "luz" in lower) 9f else 0f) * strength
+    val cool = (if ("céu" in lower || "estabilização" in lower || "rastreamento" in lower) 7f else 0f) * strength
     val offset = 128f * (1f - contrast)
     return ColorMatrix(floatArrayOf(
         (r + saturation) * contrast, g * contrast, b * contrast, 0f, offset + warm,
