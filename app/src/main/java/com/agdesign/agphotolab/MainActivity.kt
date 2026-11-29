@@ -106,6 +106,11 @@ private fun PhotoLabHome() {
     var saturation by remember { mutableFloatStateOf(1f) }
     var temperature by remember { mutableFloatStateOf(0f) }
     var tint by remember { mutableFloatStateOf(0f) }
+    var vibrance by remember { mutableFloatStateOf(0f) }
+    var curveMaster by remember { mutableFloatStateOf(1f) }
+    var curveRed by remember { mutableFloatStateOf(1f) }
+    var curveGreen by remember { mutableFloatStateOf(1f) }
+    var curveBlue by remember { mutableFloatStateOf(1f) }
     var selectedLook by remember { mutableStateOf("Original") }
     var activeLut by remember { mutableStateOf<CubeLut?>(null) }
     var lutPreviewBitmap by remember { mutableStateOf<Bitmap?>(null) }
@@ -219,7 +224,7 @@ private fun PhotoLabHome() {
                     contentDescription = "Pré-visualização da mídia selecionada",
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Fit,
-                    colorFilter = ColorFilter.colorMatrix(buildAdjustmentMatrix(exposure, contrast, saturation, temperature, tint))
+                    colorFilter = ColorFilter.colorMatrix(buildAdjustmentMatrix(exposure, contrast, saturation, temperature, tint, vibrance, curveMaster, curveRed, curveGreen, curveBlue))
                 )
                 if (selectedKind == "Vídeo selecionado") {
                     Text("VÍDEO • MINIATURA", modifier = Modifier.align(Alignment.BottomStart)
@@ -287,6 +292,7 @@ private fun PhotoLabHome() {
     var lightingExpanded by rememberSaveable { mutableStateOf(true) }
     var colorExpanded by rememberSaveable { mutableStateOf(true) }
     var lutExpanded by rememberSaveable { mutableStateOf(false) }
+    var curvesExpanded by rememberSaveable { mutableStateOf(false) }
     var masksExpanded by rememberSaveable { mutableStateOf(false) }
     var aiExpanded by rememberSaveable { mutableStateOf(false) }
     var selectedMask by rememberSaveable { mutableStateOf("Pincel") }
@@ -302,11 +308,28 @@ private fun PhotoLabHome() {
             }
             AccordionSection("COR", "Temperatura, matiz e intensidade", colorExpanded, { colorExpanded = !colorExpanded }) {
                 looksPanel()
+                Text("INTENSIDADE E EQUILÍBRIO", color = Color(0xFFB7F36B), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 AdjustmentRow("Saturação", saturation, 0f..2f, { saturation = it; selectedLook = "Personalizado" }, "%.2f")
+                AdjustmentRow("Vivacidade", vibrance, -1f..1f, { vibrance = it; selectedLook = "Personalizado" }, "%.2f")
                 AdjustmentRow("Temperatura", temperature, -100f..100f, { temperature = it; selectedLook = "Personalizado" }, "%.0f")
                 AdjustmentRow("Matiz", tint, -100f..100f, { tint = it; selectedLook = "Personalizado" }, "%.0f")
+                AccordionSection("CURVAS RGB", "Curva mestre e canais individuais", curvesExpanded, { curvesExpanded = !curvesExpanded }) {
+                    Text("CONTROLE LINEAR DOS CANAIS", color = Color(0xFFB7F36B), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    AdjustmentRow("Mestre", curveMaster, 0.5f..1.5f, { curveMaster = it; selectedLook = "Personalizado" }, "%.2f")
+                    AdjustmentRow("Vermelho", curveRed, 0.5f..1.5f, { curveRed = it; selectedLook = "Personalizado" }, "%.2f")
+                    AdjustmentRow("Verde", curveGreen, 0.5f..1.5f, { curveGreen = it; selectedLook = "Personalizado" }, "%.2f")
+                    AdjustmentRow("Azul", curveBlue, 0.5f..1.5f, { curveBlue = it; selectedLook = "Personalizado" }, "%.2f")
+                    Text("Os controles ajustam a inclinação tonal de cada canal. A curva gráfica com pontos livres e controle por faixa tonal será uma etapa avançada separada.", color = Color(0xFF858A94), fontSize = 10.sp)
+                    TextButton(onClick = { curveMaster = 1f; curveRed = 1f; curveGreen = 1f; curveBlue = 1f }) {
+                        Text("Redefinir curvas", color = Color(0xFFB7F36B))
+                    }
+                }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = { applyLook(professionalLooks.first()) }) { Text("Redefinir ajustes", color = Color(0xFFB7F36B)) }
+                    TextButton(onClick = {
+                        applyLook(professionalLooks.first())
+                        vibrance = 0f
+                        curveMaster = 1f; curveRed = 1f; curveGreen = 1f; curveBlue = 1f
+                    }) { Text("Redefinir ajustes", color = Color(0xFFB7F36B)) }
                 }
             }
             AccordionSection("LUTs", "Importar, aplicar e criar visual personalizado", lutExpanded, { lutExpanded = !lutExpanded }) {
@@ -477,23 +500,33 @@ private fun buildAdjustmentMatrix(
     contrast: Float,
     saturation: Float,
     temperature: Float,
-    tint: Float
+    tint: Float,
+    vibrance: Float,
+    curveMaster: Float,
+    curveRed: Float,
+    curveGreen: Float,
+    curveBlue: Float
 ): ColorMatrix {
     val exposureFactor = Math.pow(2.0, exposure.toDouble()).toFloat()
     val scale = exposureFactor * contrast
     val offset = 128f * (1f - contrast)
-    val inverse = 1f - saturation
+    val effectiveSaturation = (saturation + vibrance * (1f - saturation) * 0.55f).coerceIn(0f, 2.5f)
+    val inverse = 1f - effectiveSaturation
     val red = 0.213f * inverse
     val green = 0.715f * inverse
     val blue = 0.072f * inverse
     val warmShift = temperature * 0.65f
     val tintShift = tint * 0.45f
+    val master = curveMaster.coerceIn(0.5f, 1.5f)
+    val r = master * curveRed.coerceIn(0.5f, 1.5f)
+    val g = master * curveGreen.coerceIn(0.5f, 1.5f)
+    val b = master * curveBlue.coerceIn(0.5f, 1.5f)
 
     return ColorMatrix(
         floatArrayOf(
-            (red + saturation) * scale, green * scale, blue * scale, 0f, offset + warmShift,
-            red * scale, (green + saturation) * scale, blue * scale, 0f, offset - tintShift,
-            red * scale, green * scale, (blue + saturation) * scale, 0f, offset - warmShift,
+            (red + effectiveSaturation) * scale * r, green * scale * r, blue * scale * r, 0f, (offset + warmShift) * r + 128f * (1f - r),
+            red * scale * g, (green + effectiveSaturation) * scale * g, blue * scale * g, 0f, (offset - tintShift) * g + 128f * (1f - g),
+            red * scale * b, green * scale * b, (blue + effectiveSaturation) * scale * b, 0f, (offset - warmShift) * b + 128f * (1f - b),
             0f, 0f, 0f, 1f, 0f
         )
     )
