@@ -1063,34 +1063,124 @@ private fun applyAutoRetouch(source: Bitmap, strength: Float, mode: String): Bit
     return Bitmap.createBitmap(output, w, h, Bitmap.Config.ARGB_8888)
 }
 
-private fun applyHslColorMix(source: Bitmap, hueAdjustments: List<Float>, saturationAdjustments: List<Float>, luminanceAdjustments: List<Float>): Bitmap {
+private fun applyHslColorMix(
+    source: Bitmap,
+    hueAdjustments: List<Float>,
+    saturationAdjustments: List<Float>,
+    luminanceAdjustments: List<Float>
+): Bitmap {
     if (hueAdjustments.all { it == 0f } && saturationAdjustments.all { it == 0f } && luminanceAdjustments.all { it == 0f }) return source
-    val width = source.width; val height = source.height
+    val width = source.width
+    val height = source.height
     val pixels = IntArray(width * height)
     source.getPixels(pixels, 0, width, 0, 0, width, height)
-    val centers = floatArrayOf(0f, 30f, 60f, 120f, 180f, 210f, 270f, 330f)
+    val centers = floatArrayOf(0f, 30f, 60f, 120f, 180f, 220f, 275f, 330f)
+    val hsv = FloatArray(3)
     for (i in pixels.indices) {
         val color = pixels[i]
-        val r = android.graphics.Color.red(color) / 255f; val g = android.graphics.Color.green(color) / 255f; val b = android.graphics.Color.blue(color) / 255f
-        val max = maxOf(r, g, b); val min = minOf(r, g, b); val delta = max - min
-        var h = when { delta == 0f -> 0f; max == r -> 60f * (((g - b) / delta) % 6f); max == g -> 60f * ((b - r) / delta + 2f); else -> 60f * ((r - g) / delta + 4f) }
-        if (h < 0f) h += 360f
-        var s = if (max == 0f) 0f else delta / max
-        var l = max
-        var hueShift = 0f; var satShift = 0f; var lumShift = 0f
+        android.graphics.Color.colorToHSV(color, hsv)
+        val originalHue = hsv[0]
+        var hueShift = 0f
+        var saturationShift = 0f
+        var valueShift = 0f
+        var totalWeight = 0f
         for (index in centers.indices) {
-            val raw = kotlin.math.abs(h - centers[index]); val distance = minOf(raw, 360f - raw)
-            val weight = (1f - distance / 38f).coerceIn(0f, 1f)
-            hueShift += hueAdjustments[index] * 0.6f * weight
-            satShift += saturationAdjustments[index] / 100f * weight
-            lumShift += luminanceAdjustments[index] / 100f * 0.45f * weight
+            val rawDistance = kotlin.math.abs(originalHue - centers[index])
+            val distance = minOf(rawDistance, 360f - rawDistance)
+            val weight = kotlin.math.exp(-(distance * distance) / (2.0 * 30.0 * 30.0)).toFloat()
+            hueShift += hueAdjustments[index] * 0.45f * weight
+            saturationShift += saturationAdjustments[index] / 100f * weight
+            valueShift += luminanceAdjustments[index] / 100f * 0.45f * weight
+            totalWeight += weight
         }
-        h = (h + hueShift + 360f) % 360f; s = (s + satShift).coerceIn(0f, 1f); l = (l + lumShift).coerceIn(0f, 1f)
-        val chroma = l * s; val x = chroma * (1f - kotlin.math.abs((h / 60f) % 2f - 1f)); val m = l - chroma
-        val (rr, gg, bb) = when { h < 60f -> Triple(chroma, x, 0f); h < 120f -> Triple(x, chroma, 0f); h < 180f -> Triple(0f, chroma, x); h < 240f -> Triple(0f, x, chroma); h < 300f -> Triple(x, 0f, chroma); else -> Triple(chroma, 0f, x) }
-        pixels[i] = android.graphics.Color.argb(android.graphics.Color.alpha(color), ((rr + m) * 255f).toInt().coerceIn(0,255), ((gg + m) * 255f).toInt().coerceIn(0,255), ((bb + m) * 255f).toInt().coerceIn(0,255))
+        val normalizer = maxOf(1f, totalWeight)
+        hsv[0] = (originalHue + hueShift / normalizer + 360f) % 360f
+        hsv[1] = (hsv[1] + saturationShift / normalizer).coerceIn(0f, 1f)
+        hsv[2] = (hsv[2] + valueShift / normalizer).coerceIn(0f, 1f)
+        pixels[i] = android.graphics.Color.HSVToColor(android.graphics.Color.alpha(color), hsv)
     }
     return Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888)
+}
+
+private fun applyPhotoFinishing(
+    source: Bitmap,
+    sharpening: Float,
+    noiseReduction: Float,
+    colorNoise: Float,
+    detailAmount: Float,
+    detailSmoothness: Float,
+    texture: Float,
+    clarity: Float,
+    dehaze: Float,
+    vignette: Float,
+    grain: Float,
+    glowIntensity: Float,
+    glowFluorescence: Float,
+    glowDiffusion: Float,
+    glowIrradiation: Float,
+    glowMotion: Float
+): Bitmap {
+    val sharp = sharpening.coerceIn(0f, 100f) / 100f
+    val denoise = noiseReduction.coerceIn(0f, 100f) / 100f
+    val chromaDenoise = colorNoise.coerceIn(0f, 100f) / 100f
+    val textureAmount = texture.coerceIn(-100f, 100f) / 100f
+    val clarityAmount = clarity.coerceIn(-100f, 100f) / 100f
+    val dehazeAmount = dehaze.coerceIn(-100f, 100f) / 100f
+    val vignetteAmount = vignette.coerceIn(-100f, 100f) / 100f
+    val grainAmount = grain.coerceIn(0f, 100f) / 100f
+    val glow = (glowIntensity + glowFluorescence * 0.35f + glowIrradiation * 0.25f).coerceIn(0f, 160f) / 100f
+    if (sharp == 0f && denoise == 0f && chromaDenoise == 0f && textureAmount == 0f &&
+        clarityAmount == 0f && dehazeAmount == 0f && vignetteAmount == 0f && grainAmount == 0f &&
+        glow == 0f && glowDiffusion == 0f && glowMotion == 0f) return source
+
+    val width = source.width
+    val height = source.height
+    val input = IntArray(width * height)
+    source.getPixels(input, 0, width, 0, 0, width, height)
+    val output = IntArray(input.size)
+    val detailFactor = 0.45f + detailAmount.coerceIn(0f, 100f) / 100f
+    val smoothFactor = 0.5f + detailSmoothness.coerceIn(0f, 100f) / 200f
+    val edgeStrength = sharp * detailFactor * 1.45f + textureAmount * 0.42f + clarityAmount * 0.58f
+    val noiseBlend = denoise * (0.58f + (1f - smoothFactor) * 0.25f)
+    val glowBlend = (glow * (0.12f + glowDiffusion.coerceIn(0f, 100f) / 100f * 0.22f)).coerceIn(0f, 0.45f)
+    val centerX = width / 2f
+    val centerY = height / 2f
+    val maxRadius = kotlin.math.sqrt(centerX * centerX + centerY * centerY).coerceAtLeast(1f)
+
+    for (y in 0 until height) {
+        for (x in 0 until width) {
+            val i = y * width + x
+            val c = input[i]
+            var blurR = 0f; var blurG = 0f; var blurB = 0f; var count = 0
+            for (dy in -1..1) for (dx in -1..1) {
+                val p = input[(y + dy).coerceIn(0, height - 1) * width + (x + dx).coerceIn(0, width - 1)]
+                blurR += android.graphics.Color.red(p); blurG += android.graphics.Color.green(p); blurB += android.graphics.Color.blue(p); count++
+            }
+            blurR /= count; blurG /= count; blurB /= count
+            val originalR = android.graphics.Color.red(c).toFloat()
+            val originalG = android.graphics.Color.green(c).toFloat()
+            val originalB = android.graphics.Color.blue(c).toFloat()
+            val gray = 0.213f * originalR + 0.715f * originalG + 0.072f * originalB
+            val distance = kotlin.math.sqrt((x - centerX) * (x - centerX) + (y - centerY) * (y - centerY)) / maxRadius
+            val vignetteFactor = 1f - vignetteAmount * 0.72f * distance * distance
+            val pseudoNoise = (((i.toLong() * 1103515245L + 12345L) ushr 16).toInt() and 255) / 127.5f - 1f
+            val luminance = gray / 255f
+            val highlightGlow = ((luminance - 0.48f) / 0.52f).coerceIn(0f, 1f) * glowBlend
+            fun channel(value: Float, blurred: Float): Int {
+                var v = value + (value - blurred) * edgeStrength
+                v = v * (1f - noiseBlend) + blurred * noiseBlend
+                v = gray + (v - gray) * (1f - chromaDenoise * 0.7f)
+                v = (v - 127.5f) * (1f + dehazeAmount * 0.65f) + 127.5f
+                v *= vignetteFactor
+                v += blurred * highlightGlow
+                v += pseudoNoise * grainAmount * 12f
+                return v.toInt().coerceIn(0, 255)
+            }
+            output[i] = android.graphics.Color.argb(android.graphics.Color.alpha(c),
+                channel(originalR, blurR), channel(originalG, blurG), channel(originalB, blurB))
+        }
+    }
+    return Bitmap.createBitmap(output, width, height, Bitmap.Config.ARGB_8888)
 }
 
 @Composable
