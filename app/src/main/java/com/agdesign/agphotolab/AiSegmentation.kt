@@ -69,10 +69,15 @@ internal suspend fun applyPersonSegmentationEffect(
                 val alpha = ((person - 0.35f) / 0.45f).coerceIn(0f, 1f)
                 output[i] = when {
                     isRemove -> {
-                        val a = (alpha * 255f).toInt()
+                        val a = (alpha * amount * 255f).toInt()
                         (a shl 24) or (original[i] and 0x00FFFFFF)
                     }
                     isBlur -> blend(original[i], blurred!![i], alpha * amount)
+                    isReplace -> {
+                        val t = y.toFloat() / height.coerceAtLeast(1)
+                        val backdrop = Color.rgb((42 + 24 * t).toInt(), (105 + 55 * t).toInt(), (170 + 45 * t).toInt())
+                        blend(original[i], backdrop, (1f - alpha) * amount)
+                    }
                     else -> original[i]
                 }
             }
