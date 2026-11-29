@@ -93,7 +93,7 @@ private val videoAiEffects = listOf(
 )
 
 @Composable
-fun AiEffectsStudio(onBack: () -> Unit, sourceBitmap: Bitmap? = null, embedded: Boolean = false, onApplyEffect: (String, Float) -> Unit = { _, _ -> }) {
+fun AiEffectsStudio(onBack: () -> Unit, sourceBitmap: Bitmap? = null, embedded: Boolean = false, cloudAvailable: Boolean = false, onApplyEffect: (String, Float) -> Unit = { _, _ -> }) {
     var videoFolder by remember { mutableStateOf(false) }
     var selectedEffect by remember { mutableStateOf("") }
     var strength by remember { mutableStateOf(0.65f) }
@@ -190,14 +190,14 @@ fun AiEffectsStudio(onBack: () -> Unit, sourceBitmap: Bitmap? = null, embedded: 
                     Text("${(strength * 100).toInt()}%", color = AiLime, fontSize = 11.sp, modifier = Modifier.weight(1f))
                     TextButton(onClick = { strength = 0.65f; applied = false }) { Text("Redefinir", color = AiLime) }
                 }
-                val realPersonEffect = !videoFolder && selectedEffect in listOf("Remover fundo", "Desfoque de fundo", "Trocar fundo")
+                val realPersonEffect = !videoFolder && selectedEffect in listOf("Remover fundo", "Desfoque de fundo", "Trocar fundo")\n                val canRunEffect = realPersonEffect || (!videoFolder && cloudAvailable)
                 Button(
                     onClick = { applied = true; onApplyEffect(selectedEffect, strength) },
-                    enabled = realPersonEffect,
+                    enabled = canRunEffect,
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(containerColor = AiLime, contentColor = Color(0xFF101114), disabledContainerColor = Color(0xFF343943), disabledContentColor = AiMuted)
                 ) {
-                    Text(if (applied) "Executado na foto" else if (realPersonEffect) "Executar IA na foto" else "Motor ainda não integrado")
+                    Text(if (applied) "Executado na foto" else if (realPersonEffect) "Executar IA local" else if (cloudAvailable && !videoFolder) "Executar IA online" else "Motor ainda não integrado")
                 }
                 Text(
                     if (realPersonEffect)
