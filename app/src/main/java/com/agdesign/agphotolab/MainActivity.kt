@@ -2,6 +2,8 @@ package com.agdesign.agphotolab
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.media.ExifInterface
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Bundle
@@ -104,6 +106,9 @@ private fun PhotoLabHome() {
     var selectedUri by remember { mutableStateOf<Uri?>(null) }
     var selectedKind by remember { mutableStateOf("Ainda não há mídia selecionada") }
     var previewBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var manualRotation by rememberSaveable { mutableStateOf(0) }
+    var flipHorizontal by rememberSaveable { mutableStateOf(false) }
+    var flipVertical by rememberSaveable { mutableStateOf(false) }
     var exposure by remember { mutableFloatStateOf(0f) }
     var contrast by remember { mutableFloatStateOf(1f) }
     var saturation by remember { mutableFloatStateOf(1f) }
@@ -132,6 +137,7 @@ private fun PhotoLabHome() {
         if (uri != null) {
             selectedUri = uri
             selectedKind = "Foto selecionada"
+            manualRotation = 0; flipHorizontal = false; flipVertical = false
             selectedLook = "Original"
         }
     }
@@ -141,6 +147,7 @@ private fun PhotoLabHome() {
         if (uri != null) {
             selectedUri = uri
             selectedKind = "Vídeo selecionado"
+            manualRotation = 0; flipHorizontal = false; flipVertical = false
             selectedLook = "Original"
         }
     }
@@ -152,6 +159,7 @@ private fun PhotoLabHome() {
             selectedUri = uri
             val mime = context.contentResolver.getType(uri).orEmpty()
             selectedKind = if (mime.startsWith("video/")) "Vídeo selecionado" else "Foto selecionada"
+            manualRotation = 0; flipHorizontal = false; flipVertical = false
             selectedLook = "Original"
         }
     }
@@ -179,22 +187,46 @@ private fun PhotoLabHome() {
         }
     }
 
-    LaunchedEffect(selectedUri, selectedKind) {
-        val uri = selectedUri ?: return@LaunchedEffect
+    LaunchedEffect(selectedUri, selectedKind, manualRotation, flipHorizontal, flipVertical) {
+        val uri = selectedUri ?: run { previewBitmap = null; return@LaunchedEffect }
         previewBitmap = withContext(Dispatchers.IO) {
             runCatching {
+                var source: Bitmap? = null
+                var orientationRotation = 0f
+                var exifFlipH = false
+                var exifFlipV = false
                 if (selectedKind == "Vídeo selecionado") {
                     val retriever = MediaMetadataRetriever()
                     try {
                         retriever.setDataSource(context, uri)
-                        retriever.getFrameAtTime(0)
-                    } finally {
-                        retriever.release()
-                    }
+                        source = retriever.getFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                        orientationRotation = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toFloatOrNull() ?: 0f
+                    } finally { retriever.release() }
                 } else {
-                    context.contentResolver.openInputStream(uri)?.use {
-                        BitmapFactory.decodeStream(it)
+                    context.contentResolver.openInputStream(uri)?.use { input -> source = BitmapFactory.decodeStream(input) }
+                    context.contentResolver.openInputStream(uri)?.use { input ->
+                        val exif = ExifInterface(input)
+                        when (exif.getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)) {
+                            ExifInterface.ORIENTATION_ROTATE_90 -> orientationRotation = 90f
+                            ExifInterface.ORIENTATION_ROTATE_180 -> orientationRotation = 180f
+                            ExifInterface.ORIENTATION_ROTATE_270 -> orientationRotation = 270f
+                            ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> exifFlipH = true
+                            ExifInterface.ORIENTATION_FLIP_VERTICAL -> exifFlipV = true
+                            ExifInterface.ORIENTATION_TRANSPOSE -> { orientationRotation = 90f; exifFlipH = true }
+                            ExifInterface.ORIENTATION_TRANSVERSE -> { orientationRotation = 270f; exifFlipH = true }
+                        }
                     }
+                }
+                source?.let { bitmap ->
+                    val matrix = Matrix().apply {
+                        postRotate(orientationRotation + manualRotation.toFloat())
+                        postScale(
+                            (if (exifFlipH) -1f else 1f) * (if (flipHorizontal) -1f else 1f),
+                            (if (exifFlipV) -1f else 1f) * (if (flipVertical) -1f else 1f),
+                            bitmap.width / 2f, bitmap.height / 2f
+                        )
+                    }
+                    Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
                 }
             }.getOrNull()
         }
@@ -291,6 +323,24 @@ private fun PhotoLabHome() {
                         onShapeStart = { p -> maskStart = p; maskEnd = p },
                         onShapeEnd = { p -> maskEnd = p }
                     )
+                }
+                Column(
+                    modifier = Modifier.align(Alignment.TopEnd)
+                        .background(Color(0xCC101114), RoundedCornerShape(10.dp))
+                        .padding(horizontal = 5.dp, vertical = 3.dp),
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text("GIRAR / ESPELHAR", color = Color(0xFFB7F36B), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        TextButton(onClick = { manualRotation = (manualRotation - 90 + 360) % 360 }, modifier = Modifier.size(38.dp)) { Text("↶", color = Color.White, fontSize = 20.sp) }
+                        TextButton(onClick = { manualRotation = (manualRotation + 90) % 360 }, modifier = Modifier.size(38.dp)) { Text("↷", color = Color.White, fontSize = 20.sp) }
+                        TextButton(onClick = { flipHorizontal = !flipHorizontal }, modifier = Modifier.size(38.dp)) { Text("⇋", color = if (flipHorizontal) Color(0xFFB7F36B) else Color.White, fontSize = 20.sp) }
+                        TextButton(onClick = { flipVertical = !flipVertical }, modifier = Modifier.size(38.dp)) { Text("⇵", color = if (flipVertical) Color(0xFFB7F36B) else Color.White, fontSize = 20.sp) }
+                    }
+                    TextButton(onClick = { manualRotation = 0; flipHorizontal = false; flipVertical = false }, modifier = Modifier.height(26.dp)) {
+                        Text("Redefinir orientação", color = Color(0xFFB7F36B), fontSize = 9.sp)
+                    }
                 }
                 if (selectedKind == "Vídeo selecionado") {
                     Text("VÍDEO • MINIATURA", modifier = Modifier.align(Alignment.BottomStart)
