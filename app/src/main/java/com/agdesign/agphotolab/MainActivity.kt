@@ -213,7 +213,9 @@ private fun PhotoLabHome() {
 private fun buildAdjustmentMatrix(
     exposure: Float,
     contrast: Float,
-    saturation: Float
+    saturation: Float,
+    temperature: Float,
+    tint: Float
 ): ColorMatrix {
     val exposureFactor = Math.pow(2.0, exposure.toDouble()).toFloat()
     val scale = exposureFactor * contrast
@@ -222,12 +224,14 @@ private fun buildAdjustmentMatrix(
     val red = 0.213f * inverse
     val green = 0.715f * inverse
     val blue = 0.072f * inverse
+    val warmShift = temperature * 0.65f
+    val tintShift = tint * 0.45f
 
     return ColorMatrix(
         floatArrayOf(
-            (red + saturation) * scale, green * scale, blue * scale, 0f, offset,
-            red * scale, (green + saturation) * scale, blue * scale, 0f, offset,
-            red * scale, green * scale, (blue + saturation) * scale, 0f, offset,
+            (red + saturation) * scale, green * scale, blue * scale, 0f, offset + warmShift,
+            red * scale, (green + saturation) * scale, blue * scale, 0f, offset - tintShift,
+            red * scale, green * scale, (blue + saturation) * scale, 0f, offset - warmShift,
             0f, 0f, 0f, 1f, 0f
         )
     )
