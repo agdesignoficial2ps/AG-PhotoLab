@@ -498,7 +498,7 @@ private fun PhotoLabHome() {
                     } else {
                         val output = Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888)
                         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                            colorFilter = ColorMatrixColorFilter(buildAdjustmentMatrix(exposure, contrast, saturation, temperature, tint, vibrance, curveMaster, curveRed, curveGreen, curveBlue, shadows, blacks, whites, highlights))
+                            colorFilter = ColorMatrixColorFilter(buildAdjustmentMatrix(exposure, contrast, saturation, temperature, tint, vibrance, curveMaster, curveRed, curveGreen, curveBlue, shadows, blacks, whites, highlights).values)
                         }
                         android.graphics.Canvas(output).drawBitmap(source, 0f, 0f, paint)
                         exportBitmap = output
