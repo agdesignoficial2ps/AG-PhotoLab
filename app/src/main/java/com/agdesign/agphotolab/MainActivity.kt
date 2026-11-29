@@ -5,11 +5,14 @@ import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Bundle
+import android.content.Intent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
+import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -96,6 +99,9 @@ private fun PhotoLabHome() {
     var temperature by remember { mutableFloatStateOf(0f) }
     var tint by remember { mutableFloatStateOf(0f) }
     var selectedLook by remember { mutableStateOf("Original") }
+    var activeLut by remember { mutableStateOf<CubeLut?>(null) }
+    var lutPreviewBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var lutStatus by remember { mutableStateOf("Nenhuma LUT externa carregada") }
 
     val imagePicker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia()
@@ -113,6 +119,29 @@ private fun PhotoLabHome() {
             selectedUri = uri
             selectedKind = "Vídeo selecionado"
             selectedLook = "Original"
+        }
+    }
+
+    val lutPicker = rememberLauncherForActivityResult(OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    ?: error("Não foi possível ler o arquivo.")
+            }.onSuccess { content ->
+                runCatching { CubeLut.parse(content) }
+                    .onSuccess { lut -> activeLut = lut; lutStatus = "LUT ativa: ${lut.title}" }
+                    .onFailure { error -> lutStatus = "Erro na LUT: ${error.message}" }
+            }.onFailure { error -> lutStatus = "Erro ao abrir: ${error.message}" }
+        }
+    }
+    val lutSaver = rememberLauncherForActivityResult(CreateDocument("application/octet-stream")) { uri ->
+        if (uri != null) {
+            runCatching {
+                val lut = CubeLut.fromGrade(selectedLook, exposure, contrast, saturation, temperature, tint)
+                context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(CubeLut.toCube(lut)) }
+                    ?: error("Não foi possível salvar o arquivo.")
+            }.onSuccess { lutStatus = "LUT .cube exportada com sucesso" }
+                .onFailure { error -> lutStatus = "Erro ao exportar: ${error.message}" }
         }
     }
 
@@ -137,6 +166,14 @@ private fun PhotoLabHome() {
         }
     }
 
+    LaunchedEffect(previewBitmap, activeLut) {
+        val source = previewBitmap
+        val lut = activeLut
+        lutPreviewBitmap = if (source != null && lut != null) {
+            withContext(Dispatchers.Default) { runCatching { lut.applyTo(source) }.getOrNull() }
+        } else null
+    }
+
     fun applyLook(look: ColorLook) {
         selectedLook = look.name
         exposure = look.exposure
@@ -156,7 +193,7 @@ private fun PhotoLabHome() {
                     Text("AG PHOTOLAB", color = Color(0xFFB7F36B), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     Text("Estúdio de imagem", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
                 }
-                Text("0.3.0", color = Color(0xFF858A94), fontSize = 12.sp)
+                Text("0.4.0", color = Color(0xFF858A94), fontSize = 12.sp)
             }
 
             Box(
@@ -168,7 +205,7 @@ private fun PhotoLabHome() {
             ) {
                 if (previewBitmap != null) {
                     Image(
-                        bitmap = previewBitmap!!.asImageBitmap(),
+                        bitmap = (lutPreviewBitmap ?: previewBitmap)!!.asImageBitmap(),
                         contentDescription = "Pré-visualização da mídia selecionada",
                         modifier = Modifier.fillMaxSize().padding(6.dp),
                         contentScale = ContentScale.Fit,
@@ -209,6 +246,21 @@ private fun PhotoLabHome() {
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF30343C), contentColor = Color.White)
                 ) { Text("Abrir vídeo") }
             }
+
+            Text("FERRAMENTAS LUT 3D", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                Button(
+                    onClick = { lutPicker.launch(arrayOf("*/*")) },
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF30343C), contentColor = Color.White)
+                ) { Text("Importar .cube", fontSize = 11.sp) }
+                Button(
+                    onClick = { lutSaver.launch("AG-PhotoLab-${selectedLook.replace(" ", "-")}.cube") },
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB7F36B), contentColor = Color(0xFF101114))
+                ) { Text("Exportar .cube", fontSize = 11.sp) }
+            }
+            Text(lutStatus, color = Color(0xFF858A94), fontSize = 10.sp)
 
             Text("LOOKS PROFISSIONAIS", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             Row(
@@ -252,7 +304,7 @@ private fun PhotoLabHome() {
             AdjustmentRow("Temperatura", temperature, -100f..100f, { temperature = it; selectedLook = "Personalizado" }, "%.0f")
             AdjustmentRow("Matiz", tint, -100f..100f, { tint = it; selectedLook = "Personalizado" }, "%.0f")
             Text(
-                "Os looks são pré-ajustes de cor aplicados à prévia. A implementação de LUT 3D real (.cube), processamento em resolução total e exportação será feita na próxima etapa.",
+                "LUT 3D .cube: importação, aplicação na prévia e exportação de LUT 33³ gerada pelos ajustes atuais. Processamento e exportação final da foto/vídeo em resolução total serão etapas seguintes.",
                 color = Color(0xFF858A94),
                 fontSize = 10.sp
             )
