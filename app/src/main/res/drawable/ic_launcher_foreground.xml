@@ -1,10 +1,32 @@
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#252A35" android:strokeColor="#F4F5F7" android:strokeWidth="2" android:pathData="M22,39 L31,29 L43,29 L49,36 L82,36 Q88,36 88,42 L88,73 Q88,79 82,79 L22,79 Q16,79 16,73 L16,45 Q16,39 22,39 Z"/>
-    <path android:fillColor="#101114" android:strokeColor="#B7F36B" android:strokeWidth="2.5" android:pathData="M35,57 A19,19 0,1 0,73 57 A19,19 0,1 0,35 57"/>
-    <path android:fillColor="#6B35C8" android:pathData="M40,57 A14,14 0,1 0,68 57 A14,14 0,1 0,40 57"/>
-    <path android:fillColor="#12131A" android:pathData="M45,57 A9,9 0,1 0,63 57 A9,9 0,1 0,45 57"/>
-    <path android:fillColor="#F7A928" android:pathData="M54,49 A8,8 0,0 1,62 57 A8,8 0,0 1,54 65 A8,8 0,0 1,46 57 A8,8 0,0 1,54 49"/>
-    <path android:fillColor="#FFFFFF" android:pathData="M76,43h5v5h-5z"/>
-    <path android:fillColor="#B7F36B" android:pathData="M23,85 L34,85 L39,90 L29,90 Z"/>
-    <path android:fillColor="#F7A928" android:pathData="M40,85 L85,85 L79,91 L34,91 Z"/>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Premium camera silhouette -->
+    <path android:fillColor="#090B14" android:strokeColor="#252B3D" android:strokeWidth="2"
+        android:pathData="M20,34 L31,23 L45,23 L52,31 L83,31 Q91,31 91,39 L91,76 Q91,84 83,84 L20,84 Q12,84 12,76 L12,42 Q12,34 20,34 Z"/>
+    <!-- Color spectrum accent around the lens -->
+    <path android:fillColor="#00D9FF" android:pathData="M20,43 Q20,36 28,36 L43,36 Q48,36 52,31 L59,31 Q66,31 70,37 L82,37 L82,42 L68,42 Q62,42 58,36 L54,36 Q49,43 42,43 L20,43 Z"/>
+    <path android:fillColor="#B52BFF" android:pathData="M58,31 L70,31 Q78,31 82,39 L88,48 L83,53 L76,42 Q73,37 68,37 L58,37 Z"/>
+    <path android:fillColor="#FF4B86" android:pathData="M78,40 L85,40 Q91,40 91,47 L91,58 L86,58 L86,47 Q86,45 83,45 L78,45 Z"/>
+    <path android:fillColor="#FFB52E" android:pathData="M86,55 L91,55 L91,76 Q91,84 83,84 L72,84 L72,79 L83,79 Q86,79 86,76 Z"/>
+    <path android:fillColor="#147BFF" android:pathData="M12,55 L17,55 L17,76 Q17,79 20,79 L31,79 L31,84 L20,84 Q12,84 12,76 Z"/>
+    <!-- Lens rings -->
+    <path android:fillColor="#111827" android:strokeColor="#DCE7FF" android:strokeWidth="1.8"
+        android:pathData="M31,58 A22,22 0,1 0,75 58 A22,22 0,1 0,31 58"/>
+    <path android:fillColor="#172A54" android:strokeColor="#278BFF" android:strokeWidth="2.2"
+        android:pathData="M36,58 A17,17 0,1 0,70 58 A17,17 0,1 0,36 58"/>
+    <path android:fillColor="#4A1B88" android:pathData="M40,58 A13,13 0,1 0,66 58 A13,13 0,1 0,40 58"/>
+    <path android:fillColor="#111827" android:strokeColor="#FF8C36" android:strokeWidth="1.5"
+        android:pathData="M45,58 A8,8 0,1 0,61 58 A8,8 0,1 0,45 58"/>
+    <path android:fillColor="#25D9C8" android:pathData="M52,52 A6,6 0,0 1,58 58 A6,6 0,0 1,52 64 A6,6 0,0 1,46 58 A6,6 0,0 1,52 52"/>
+    <path android:fillColor="#FFFFFF" android:pathData="M69,41h5v5h-5z"/>
+    <!-- Editing sliders -->
+    <path android:fillColor="#FF6B3D" android:pathData="M70,66h24v3h-24z"/>
+    <path android:fillColor="#20D85A" android:pathData="M67,73h27v3h-27z"/>
+    <path android:fillColor="#E42BDF" android:pathData="M62,80h29v3h-29z"/>
+    <path android:fillColor="#F3F6FF" android:pathData="M76,64a3.5,3.5 0,1 0,0.1 0 M76,64"/>
+    <path android:fillColor="#F3F6FF" android:pathData="M82,71a3.5,3.5 0,1 0,0.1 0 M82,71"/>
+    <path android:fillColor="#F3F6FF" android:pathData="M72,78a3.5,3.5 0,1 0,0.1 0 M72,78"/>
 </vector>
