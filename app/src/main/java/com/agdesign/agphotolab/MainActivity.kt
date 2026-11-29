@@ -123,6 +123,11 @@ private fun PhotoLabHome() {
     var exposure by remember { mutableFloatStateOf(0f) }
     var contrast by remember { mutableFloatStateOf(1f) }
     var saturation by remember { mutableFloatStateOf(1f) }
+    var selectedMixColor by rememberSaveable { mutableStateOf(0) }
+    val mixHue = remember { List(8) { mutableFloatStateOf(0f) } }
+    val mixSaturation = remember { List(8) { mutableFloatStateOf(0f) } }
+    val mixLuminance = remember { List(8) { mutableFloatStateOf(0f) } }
+    var mixPreviewBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var temperature by remember { mutableFloatStateOf(0f) }
     var tint by remember { mutableFloatStateOf(0f) }
     var vibrance by remember { mutableFloatStateOf(0f) }
@@ -212,6 +217,13 @@ private fun PhotoLabHome() {
         }
     }
 
+    LaunchedEffect(previewBitmap, lutPreviewBitmap, activeLut, mixHue.map { it.floatValue }, mixSaturation.map { it.floatValue }, mixLuminance.map { it.floatValue }) {
+        val source = lutPreviewBitmap ?: previewBitmap
+        mixPreviewBitmap = if (source != null) withContext(Dispatchers.Default) {
+            runCatching { applyHslColorMix(source, mixHue.map { it.floatValue }, mixSaturation.map { it.floatValue }, mixLuminance.map { it.floatValue }) }.getOrNull()
+        } else null
+    }
+
     LaunchedEffect(selectedUri, selectedKind, manualRotation, flipHorizontal, flipVertical) {
         val uri = selectedUri ?: run { previewBitmap = null; return@LaunchedEffect }
         previewBitmap = withContext(Dispatchers.IO) {
@@ -267,6 +279,7 @@ private fun PhotoLabHome() {
 
     var lightingExpanded by rememberSaveable { mutableStateOf(true) }
     var colorExpanded by rememberSaveable { mutableStateOf(true) }
+    var colorMixExpanded by rememberSaveable { mutableStateOf(false) }
     var lutExpanded by rememberSaveable { mutableStateOf(false) }
     var videoLooksExpanded by rememberSaveable { mutableStateOf(true) }
     var curvesExpanded by rememberSaveable { mutableStateOf(false) }
@@ -334,7 +347,7 @@ private fun PhotoLabHome() {
         ) {
             if (previewBitmap != null) {
                 Image(
-                    bitmap = (aiProcessedBitmap ?: maskedPreviewBitmap ?: lutPreviewBitmap ?: previewBitmap)!!.asImageBitmap(),
+                    bitmap = (aiProcessedBitmap ?: maskedPreviewBitmap ?: mixPreviewBitmap ?: lutPreviewBitmap ?: previewBitmap)!!.asImageBitmap(),
                     contentDescription = "Pré-visualização da mídia selecionada",
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Fit,
@@ -495,6 +508,32 @@ private fun PhotoLabHome() {
                         vibrance = 0f
                         curveMaster = 1f; curveRed = 1f; curveGreen = 1f; curveBlue = 1f
                     }) { Text("Redefinir ajustes", color = Color(0xFFB7F36B)) }
+                }
+            }
+            AccordionSection("MIX DE CORES", "Ajuste individual de oito faixas de cor", colorMixExpanded, { colorMixExpanded = !colorMixExpanded }) {
+                val mixNames = listOf("Vermelho", "Laranja", "Amarelo", "Verde", "Azul-piscina", "Azul", "Violeta", "Rosa")
+                val mixColors = listOf(Color(0xFFEF4444), Color(0xFFF97316), Color(0xFFEAB308), Color(0xFF22C55E), Color(0xFF22D3EE), Color(0xFF3B82F6), Color(0xFF8B5CF6), Color(0xFFEC4899))
+                Text("SELECIONE UMA COR", color = Color(0xFFB7F36B), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    mixNames.forEachIndexed { index, name ->
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f).clickable { selectedMixColor = index }) {
+                            Box(Modifier.size(25.dp).background(mixColors[index], RoundedCornerShape(50))
+                                .then(if (selectedMixColor == index) Modifier.padding(3.dp).background(mixColors[index], RoundedCornerShape(50)) else Modifier))
+                            Text(name, color = if (selectedMixColor == index) Color(0xFFB7F36B) else Color(0xFF858A94), fontSize = 7.sp, maxLines = 1)
+                        }
+                    }
+                }
+                Text(mixNames[selectedMixColor].uppercase(), color = mixColors[selectedMixColor], fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                val base = mixColors[selectedMixColor]
+                GradientAdjustmentRow("Matiz", mixHue[selectedMixColor].floatValue, -100f..100f, { mixHue[selectedMixColor].floatValue = it; selectedLook = "Personalizado" }, "%.0f",
+                    listOf(base, Color(0xFFB7F36B), Color(0xFFB18BD5), base))
+                GradientAdjustmentRow("Saturação", mixSaturation[selectedMixColor].floatValue, -100f..100f, { mixSaturation[selectedMixColor].floatValue = it; selectedLook = "Personalizado" }, "%.0f",
+                    listOf(Color(0xFF777777), base.copy(alpha = 0.35f), base, base.copy(red = (base.red * 0.72f).coerceIn(0f,1f), green = (base.green * 0.72f).coerceIn(0f,1f), blue = (base.blue * 0.72f).coerceIn(0f,1f))))
+                GradientAdjustmentRow("Luminância", mixLuminance[selectedMixColor].floatValue, -100f..100f, { mixLuminance[selectedMixColor].floatValue = it; selectedLook = "Personalizado" }, "%.0f",
+                    listOf(Color(0xFF17191D), base.copy(alpha = 0.55f), base, Color.White))
+                Text("Os ajustes afetam principalmente a faixa da cor selecionada e atualizam a prévia.", color = Color(0xFF858A94), fontSize = 10.sp)
+                TextButton(onClick = { mixHue[selectedMixColor].floatValue = 0f; mixSaturation[selectedMixColor].floatValue = 0f; mixLuminance[selectedMixColor].floatValue = 0f }) {
+                    Text("Redefinir " + mixNames[selectedMixColor], color = Color(0xFFB7F36B))
                 }
             }
             AccordionSection("BIBLIOTECA DE LUTs", "Looks e presets para aplicar à imagem", lutExpanded, { lutExpanded = !lutExpanded }) {
@@ -751,6 +790,36 @@ private fun buildAdjustmentMatrix(
     )
 }
 
+
+private fun applyHslColorMix(source: Bitmap, hueAdjustments: List<Float>, saturationAdjustments: List<Float>, luminanceAdjustments: List<Float>): Bitmap {
+    if (hueAdjustments.all { it == 0f } && saturationAdjustments.all { it == 0f } && luminanceAdjustments.all { it == 0f }) return source
+    val width = source.width; val height = source.height
+    val pixels = IntArray(width * height)
+    source.getPixels(pixels, 0, width, 0, 0, width, height)
+    val centers = floatArrayOf(0f, 30f, 60f, 120f, 180f, 210f, 270f, 330f)
+    for (i in pixels.indices) {
+        val color = pixels[i]
+        val r = android.graphics.Color.red(color) / 255f; val g = android.graphics.Color.green(color) / 255f; val b = android.graphics.Color.blue(color) / 255f
+        val max = maxOf(r, g, b); val min = minOf(r, g, b); val delta = max - min
+        var h = when { delta == 0f -> 0f; max == r -> 60f * (((g - b) / delta) % 6f); max == g -> 60f * ((b - r) / delta + 2f); else -> 60f * ((r - g) / delta + 4f) }
+        if (h < 0f) h += 360f
+        var s = if (max == 0f) 0f else delta / max
+        var l = max
+        var hueShift = 0f; var satShift = 0f; var lumShift = 0f
+        for (index in centers.indices) {
+            val raw = kotlin.math.abs(h - centers[index]); val distance = minOf(raw, 360f - raw)
+            val weight = (1f - distance / 38f).coerceIn(0f, 1f)
+            hueShift += hueAdjustments[index] * 0.6f * weight
+            satShift += saturationAdjustments[index] / 100f * weight
+            lumShift += luminanceAdjustments[index] / 100f * 0.45f * weight
+        }
+        h = (h + hueShift + 360f) % 360f; s = (s + satShift).coerceIn(0f, 1f); l = (l + lumShift).coerceIn(0f, 1f)
+        val chroma = l * s; val x = chroma * (1f - kotlin.math.abs((h / 60f) % 2f - 1f)); val m = l - chroma
+        val (rr, gg, bb) = when { h < 60f -> Triple(chroma, x, 0f); h < 120f -> Triple(x, chroma, 0f); h < 180f -> Triple(0f, chroma, x); h < 240f -> Triple(0f, x, chroma); h < 300f -> Triple(x, 0f, chroma); else -> Triple(chroma, 0f, x) }
+        pixels[i] = android.graphics.Color.argb(android.graphics.Color.alpha(color), ((rr + m) * 255f).toInt().coerceIn(0,255), ((gg + m) * 255f).toInt().coerceIn(0,255), ((bb + m) * 255f).toInt().coerceIn(0,255))
+    }
+    return Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888)
+}
 
 @Composable
 private fun InteractiveCurveGraph(points: List<Float>, accent: Color, onChanged: (Int, Float) -> Unit) {
