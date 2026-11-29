@@ -184,6 +184,8 @@ private fun PhotoLabHome() {
     var brushSize by rememberSaveable { mutableFloatStateOf(0.045f) }
     var localMaskExposure by rememberSaveable { mutableFloatStateOf(0.7f) }
     var localMaskSaturation by rememberSaveable { mutableFloatStateOf(1.15f) }
+    var localMaskContrast by rememberSaveable { mutableFloatStateOf(1f) }
+    var localMaskTemperature by rememberSaveable { mutableFloatStateOf(0f) }
     var maskedPreviewBitmap by remember { mutableStateOf<Bitmap?>(null) }
 
     val imagePicker = rememberLauncherForActivityResult(
@@ -340,7 +342,7 @@ private fun PhotoLabHome() {
     var maskStatus by remember { mutableStateOf("Escolha uma máscara para começar.") }
     var colorRangeHue by rememberSaveable { mutableFloatStateOf(210f) }
     val currentMaskPoints = maskPoints.toList()
-    LaunchedEffect(detailPreviewBitmap, selectedMask, currentMaskPoints, maskStart, maskEnd, brushSize, localMaskExposure, localMaskSaturation, colorRangeHue) {
+    LaunchedEffect(detailPreviewBitmap, selectedMask, currentMaskPoints, maskStart, maskEnd, brushSize, localMaskExposure, localMaskSaturation, localMaskContrast, localMaskTemperature, colorRangeHue) {
         val source = detailPreviewBitmap ?: mixPreviewBitmap ?: lutPreviewBitmap ?: previewBitmap
         val manual = selectedMask in listOf("Pincel", "Degradê linear", "Degradê radial")
         maskedPreviewBitmap = if (source != null && (manual || selectedMask != "Intervalo de profundidade")) {
@@ -369,7 +371,7 @@ private fun PhotoLabHome() {
                             else -> "Máscara manual aplicada."
                         }
                         applyLocalMask(working, internalType, currentMaskPoints, maskStart, maskEnd, brushSize,
-                            localMaskExposure, localMaskSaturation, autoMask?.first, autoMask?.second?.first ?: 0, autoMask?.second?.second ?: 0)
+                            localMaskExposure, localMaskSaturation, autoMask?.first, autoMask?.second?.first ?: 0, autoMask?.second?.second ?: 0, localMaskContrast, localMaskTemperature)
                     }
                 }.getOrNull()
             }
@@ -812,9 +814,11 @@ private fun PhotoLabHome() {
                 Text("AJUSTES APLICADOS SOMENTE NA MÁSCARA", color = Color(0xFFB7F36B), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 AdjustmentRow("Exposição", localMaskExposure, -2f..2f, { localMaskExposure = it }, "%.1f")
                 AdjustmentRow("Saturação", localMaskSaturation, 0f..2f, { localMaskSaturation = it }, "%.2f")
+                AdjustmentRow("Contraste", localMaskContrast, 0f..2f, { localMaskContrast = it }, "%.2f")
+                AdjustmentRow("Temperatura", localMaskTemperature, -100f..100f, { localMaskTemperature = it }, "%.0f")
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     TextButton(onClick = { clearCurrentMask(); maskedPreviewBitmap = null }) { Text("Limpar máscara", color = Color(0xFFB7F36B)) }
-                    TextButton(onClick = { localMaskExposure = 0f; localMaskSaturation = 1f; brushSize = 0.045f }) {
+                    TextButton(onClick = { localMaskExposure = 0f; localMaskSaturation = 1f; localMaskContrast = 1f; localMaskTemperature = 0f; brushSize = 0.045f }) {
                         Text("Redefinir ajustes", color = Color(0xFFB7F36B))
                     }
                 }
