@@ -440,10 +440,13 @@ private fun PhotoLabHome() {
                 Text("CORREÇÃO MANUAL • PRÉVIA EM TEMPO REAL", color = Color(0xFFB7F36B), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 Text("Os ajustes abaixo atualizam a imagem selecionada imediatamente.", color = Color(0xFF858A94), fontSize = 10.sp)
                 Text("INTENSIDADE E EQUILÍBRIO", color = Color(0xFFB7F36B), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                AdjustmentRow("Saturação", saturation, 0f..2f, { saturation = it; selectedLook = "Personalizado" }, "%.2f", accent = Color(0xFFEC4899))
-                AdjustmentRow("Vivacidade", vibrance, -1f..1f, { vibrance = it; selectedLook = "Personalizado" }, "%.2f", accent = Color(0xFFA3E635))
-                AdjustmentRow("Temperatura", temperature, -100f..100f, { temperature = it; selectedLook = "Personalizado" }, "%.0f", accent = Color(0xFFFBBF24))
-                AdjustmentRow("Matiz", tint, -100f..100f, { tint = it; selectedLook = "Personalizado" }, "%.0f", accent = Color(0xFF38BDF8))
+                GradientAdjustmentRow("Saturação", saturation, 0f..2f, { saturation = it; selectedLook = "Personalizado" }, "%.2f",
+                    listOf(Color(0xFF888888), Color(0xFFBFC5C2), Color(0xFF8BCB65), Color(0xFF55B96A), Color(0xFFE6D34D), Color(0xFFF39A35), Color(0xFFE34B3F)))
+                AdjustmentRow("Vibração", vibrance, -1f..1f, { vibrance = it; selectedLook = "Personalizado" }, "%.2f", accent = Color(0xFFA3E635))
+                GradientAdjustmentRow("Temperatura", temperature, -100f..100f, { temperature = it; selectedLook = "Personalizado" }, "%.0f",
+                    listOf(Color(0xFF2878D0), Color(0xFF78BCEB), Color(0xFFE7E8D5), Color(0xFFFFD34E), Color(0xFFFFA51F)))
+                GradientAdjustmentRow("Matiz", tint, -100f..100f, { tint = it; selectedLook = "Personalizado" }, "%.0f",
+                    listOf(Color(0xFF35A853), Color(0xFF79C96B), Color(0xFFE0C66A), Color(0xFFB18BD5), Color(0xFF7950B8)))
                 AccordionSection("CURVAS RGB", "Curva mestre e canais individuais", curvesExpanded, { curvesExpanded = !curvesExpanded }) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                         listOf("Mestre", "R", "G", "B").forEach { channel ->
@@ -773,6 +776,44 @@ private fun InteractiveCurveGraph(points: List<Float>, accent: Color, onChanged:
         }
         drawPath(curve, accent, style = Stroke(width = 3.dp.toPx()))
         points.forEachIndexed { i, value -> drawCircle(accent, 6.dp.toPx(), Offset(w * i / 4f, h * (1f - value.coerceIn(0f, 1f)))) }
+    }
+}
+
+@Composable
+private fun GradientAdjustmentRow(
+    label: String,
+    value: Float,
+    range: ClosedFloatingPointRange<Float>,
+    onValueChange: (Float) -> Unit,
+    format: String,
+    gradientColors: List<Color>
+) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Text(label, color = Color(0xFFD7D9DE), fontSize = 12.sp, modifier = Modifier.size(width = 82.dp, height = 22.dp))
+        Box(modifier = Modifier.weight(1f).height(34.dp), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.fillMaxWidth().height(6.dp)) {
+                drawLine(
+                    brush = androidx.compose.ui.graphics.Brush.horizontalGradient(gradientColors),
+                    start = Offset(0f, size.height / 2f),
+                    end = Offset(size.width, size.height / 2f),
+                    strokeWidth = size.height
+                )
+            }
+            Slider(
+                value = value,
+                onValueChange = onValueChange,
+                valueRange = range,
+                modifier = Modifier.fillMaxWidth(),
+                colors = androidx.compose.material3.SliderDefaults.colors(
+                    thumbColor = Color.White,
+                    activeTrackColor = Color.Transparent,
+                    inactiveTrackColor = Color.Transparent,
+                    activeTickColor = Color.Transparent,
+                    inactiveTickColor = Color.Transparent
+                )
+            )
+        }
+        Text(String.format(java.util.Locale.US, format, value), color = Color.White, fontSize = 11.sp, modifier = Modifier.padding(start = 8.dp))
     }
 }
 
