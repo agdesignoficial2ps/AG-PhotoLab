@@ -16,6 +16,11 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.Path
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -121,6 +126,16 @@ private fun PhotoLabHome() {
     var temperature by remember { mutableFloatStateOf(0f) }
     var tint by remember { mutableFloatStateOf(0f) }
     var vibrance by remember { mutableFloatStateOf(0f) }
+    var shadows by remember { mutableFloatStateOf(0f) }
+    var blacks by remember { mutableFloatStateOf(0f) }
+    var whites by remember { mutableFloatStateOf(0f) }
+    var highlights by remember { mutableFloatStateOf(0f) }
+    val curveMasterPoints = remember { mutableStateListOf(0f, 0.25f, 0.5f, 0.75f, 1f) }
+    val curveRedPoints = remember { mutableStateListOf(0f, 0.25f, 0.5f, 0.75f, 1f) }
+    val curveGreenPoints = remember { mutableStateListOf(0f, 0.25f, 0.5f, 0.75f, 1f) }
+    val curveBluePoints = remember { mutableStateListOf(0f, 0.25f, 0.5f, 0.75f, 1f) }
+    var activeCurveChannel by rememberSaveable { mutableStateOf("Mestre") }
+    var curveControlMode by rememberSaveable { mutableStateOf("Gráfico") }
     var curveMaster by remember { mutableFloatStateOf(1f) }
     var curveRed by remember { mutableFloatStateOf(1f) }
     var curveGreen by remember { mutableFloatStateOf(1f) }
@@ -413,29 +428,63 @@ private fun PhotoLabHome() {
     fun toolsPanel(modifier: Modifier = Modifier) {
         Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             mediaPanel()
-            AccordionSection("ILUMINAÇÃO", "Exposição e contraste", lightingExpanded, { lightingExpanded = !lightingExpanded }) {
+            AccordionSection("ILUMINAÇÃO", "Exposição, contraste, sombras e realces", lightingExpanded, { lightingExpanded = !lightingExpanded }) {
                 AdjustmentRow("Exposição", exposure, -2f..2f, { exposure = it; selectedLook = "Personalizado" }, "%.1f")
                 AdjustmentRow("Contraste", contrast, 0f..2f, { contrast = it; selectedLook = "Personalizado" }, "%.2f")
+                AdjustmentRow("Sombras", shadows, -1f..1f, { shadows = it; selectedLook = "Personalizado" }, "%.2f", accent = Color(0xFF38BDF8))
+                AdjustmentRow("Pretos", blacks, -1f..1f, { blacks = it; selectedLook = "Personalizado" }, "%.2f", accent = Color(0xFF64748B))
+                AdjustmentRow("Brancos", whites, -1f..1f, { whites = it; selectedLook = "Personalizado" }, "%.2f", accent = Color(0xFFE5E7EB))
+                AdjustmentRow("Realces", highlights, -1f..1f, { highlights = it; selectedLook = "Personalizado" }, "%.2f", accent = Color(0xFFFBBF24))
             }
-            AccordionSection("COR", "Temperatura, matiz e intensidade", colorExpanded, { colorExpanded = !colorExpanded }) {
-                looksPanel()
+            AccordionSection("COR", "Saturação, vivacidade, temperatura e matiz", colorExpanded, { colorExpanded = !colorExpanded }) {
                 Text("CORREÇÃO MANUAL • PRÉVIA EM TEMPO REAL", color = Color(0xFFB7F36B), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 Text("Os ajustes abaixo atualizam a imagem selecionada imediatamente.", color = Color(0xFF858A94), fontSize = 10.sp)
                 Text("INTENSIDADE E EQUILÍBRIO", color = Color(0xFFB7F36B), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                AdjustmentRow("Saturação", saturation, 0f..2f, { saturation = it; selectedLook = "Personalizado" }, "%.2f")
-                AdjustmentRow("Vivacidade", vibrance, -1f..1f, { vibrance = it; selectedLook = "Personalizado" }, "%.2f")
-                AdjustmentRow("Temperatura", temperature, -100f..100f, { temperature = it; selectedLook = "Personalizado" }, "%.0f")
-                AdjustmentRow("Matiz", tint, -100f..100f, { tint = it; selectedLook = "Personalizado" }, "%.0f")
+                AdjustmentRow("Saturação", saturation, 0f..2f, { saturation = it; selectedLook = "Personalizado" }, "%.2f", accent = Color(0xFFEC4899))
+                AdjustmentRow("Vivacidade", vibrance, -1f..1f, { vibrance = it; selectedLook = "Personalizado" }, "%.2f", accent = Color(0xFFA3E635))
+                AdjustmentRow("Temperatura", temperature, -100f..100f, { temperature = it; selectedLook = "Personalizado" }, "%.0f", accent = Color(0xFFFBBF24))
+                AdjustmentRow("Matiz", tint, -100f..100f, { tint = it; selectedLook = "Personalizado" }, "%.0f", accent = Color(0xFF38BDF8))
                 AccordionSection("CURVAS RGB", "Curva mestre e canais individuais", curvesExpanded, { curvesExpanded = !curvesExpanded }) {
-                    Text("CONTROLE LINEAR DOS CANAIS", color = Color(0xFFB7F36B), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    AdjustmentRow("Mestre", curveMaster, 0.5f..1.5f, { curveMaster = it; selectedLook = "Personalizado" }, "%.2f")
-                    AdjustmentRow("Vermelho", curveRed, 0.5f..1.5f, { curveRed = it; selectedLook = "Personalizado" }, "%.2f")
-                    AdjustmentRow("Verde", curveGreen, 0.5f..1.5f, { curveGreen = it; selectedLook = "Personalizado" }, "%.2f")
-                    AdjustmentRow("Azul", curveBlue, 0.5f..1.5f, { curveBlue = it; selectedLook = "Personalizado" }, "%.2f")
-                    Text("Os controles ajustam a inclinação tonal de cada canal. A curva gráfica com pontos livres e controle por faixa tonal será uma etapa avançada separada.", color = Color(0xFF858A94), fontSize = 10.sp)
-                    TextButton(onClick = { curveMaster = 1f; curveRed = 1f; curveGreen = 1f; curveBlue = 1f }) {
-                        Text("Redefinir curvas", color = Color(0xFFB7F36B))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        listOf("Mestre", "R", "G", "B").forEach { channel ->
+                            val active = activeCurveChannel == channel
+                            val tintColor = when(channel) { "R" -> Color(0xFFEF4444); "G" -> Color(0xFF22C55E); "B" -> Color(0xFF3B82F6); else -> Color(0xFFB7F36B) }
+                            TextButton(onClick = { activeCurveChannel = channel }, modifier = Modifier.weight(1f).background(if (active) tintColor else Color(0xFF252830), RoundedCornerShape(8.dp))) {
+                                Text(channel, color = if (active) Color(0xFF101114) else Color.White, fontWeight = FontWeight.Bold)
+                            }
+                        }
                     }
+                    val points = when(activeCurveChannel) { "R" -> curveRedPoints; "G" -> curveGreenPoints; "B" -> curveBluePoints; else -> curveMasterPoints }
+                    val channelColor = when(activeCurveChannel) { "R" -> Color(0xFFEF4444); "G" -> Color(0xFF22C55E); "B" -> Color(0xFF3B82F6); else -> Color(0xFFB7F36B) }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("Gráfico", "Deslizantes").forEach { mode ->
+                            TextButton(onClick = { curveControlMode = mode }, modifier = Modifier.weight(1f).background(if (curveControlMode == mode) Color(0xFF343943) else Color(0xFF202329), RoundedCornerShape(8.dp))) {
+                                Text(mode, color = if (curveControlMode == mode) channelColor else Color.White, fontSize = 10.sp)
+                            }
+                        }
+                    }
+                    if (curveControlMode == "Gráfico") {
+                        InteractiveCurveGraph(points, channelColor) { index, value ->
+                            points[index] = value
+                            val delta = (points.mapIndexed { i, v -> v - i / 4f }.average().toFloat() * 0.8f).coerceIn(-0.5f, 0.5f)
+                            when(activeCurveChannel) { "R" -> curveRed = 1f + delta; "G" -> curveGreen = 1f + delta; "B" -> curveBlue = 1f + delta; else -> curveMaster = 1f + delta }
+                            selectedLook = "Personalizado"
+                        }
+                    } else {
+                        listOf("Sombras", "Escuros", "Médios", "Claros", "Realces").forEachIndexed { index, label ->
+                            AdjustmentRow(label, points[index], 0f..1f, { value ->
+                                points[index] = value
+                                val delta = (points.mapIndexed { i, v -> v - i / 4f }.average().toFloat() * 0.8f).coerceIn(-0.5f, 0.5f)
+                                when(activeCurveChannel) { "R" -> curveRed = 1f + delta; "G" -> curveGreen = 1f + delta; "B" -> curveBlue = 1f + delta; else -> curveMaster = 1f + delta }
+                                selectedLook = "Personalizado"
+                            }, "%.2f", accent = channelColor)
+                        }
+                    }
+                    Text("Gráfico e deslizantes editam os mesmos cinco pontos e permanecem sincronizados.", color = Color(0xFF858A94), fontSize = 10.sp)
+                    TextButton(onClick = {
+                        curveMaster = 1f; curveRed = 1f; curveGreen = 1f; curveBlue = 1f
+                        listOf(curveMasterPoints, curveRedPoints, curveGreenPoints, curveBluePoints).forEach { list -> for (i in 0..4) list[i] = i / 4f }
+                    }) { Text("Redefinir curvas", color = Color(0xFFB7F36B)) }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     TextButton(onClick = {
@@ -444,6 +493,14 @@ private fun PhotoLabHome() {
                         curveMaster = 1f; curveRed = 1f; curveGreen = 1f; curveBlue = 1f
                     }) { Text("Redefinir ajustes", color = Color(0xFFB7F36B)) }
                 }
+            }
+            AccordionSection("BIBLIOTECA DE LUTs", "Looks e presets para aplicar à imagem", lutExpanded, { lutExpanded = !lutExpanded }) {
+                looksPanel()
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    Button(onClick = { lutPicker.launch(arrayOf("*/*")) }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF30343C), contentColor = Color.White)) { Text("Importar .CUBE", fontSize = 11.sp) }
+                    Button(onClick = { lutSaver.launch("AG-PhotoLab-${selectedLook.replace(" ", "-")}.cube") }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB7F36B), contentColor = Color(0xFF101114))) { Text("Criar / Exportar", fontSize = 11.sp) }
+                }
+                Text(lutStatus, color = Color(0xFF858A94), fontSize = 10.sp)
             }
             AccordionSection("AG VIDEO LOOKS", "22 looks exclusivos • prévias animadas", videoLooksExpanded, { videoLooksExpanded = !videoLooksExpanded }) {
                 if (selectedKind == "Vídeo selecionado") {
@@ -464,18 +521,7 @@ private fun PhotoLabHome() {
                     Text("Selecione um vídeo para abrir os 22 looks autorais com prévias animadas. Esta biblioteca é exclusiva para vídeo.", color = Color(0xFFB7F36B), fontSize = 11.sp)
                 }
             }
-            AccordionSection("LUTs", "Importar, aplicar e criar visual personalizado", lutExpanded, { lutExpanded = !lutExpanded }) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    Button(onClick = { lutPicker.launch(arrayOf("*/*")) }, modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF30343C), contentColor = Color.White)) { Text("Importar .CUBE", fontSize = 11.sp) }
-                    Button(onClick = { lutSaver.launch("AG-PhotoLab-${selectedLook.replace(" ", "-")}.cube") }, modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB7F36B), contentColor = Color(0xFF101114))) { Text("Criar / Exportar", fontSize = 11.sp) }
-                }
-                Text(lutStatus, color = Color(0xFF858A94), fontSize = 10.sp)
-                Text("Também é possível criar um LUT por referência na ferramenta LUT IA.", color = Color(0xFF858A94), fontSize = 10.sp)
-                androidx.compose.material3.HorizontalDivider(color = Color(0xFF343943))
-                Text("Os looks de vídeo agora ficam na seção AG VIDEO LOOKS, separada e fácil de encontrar.", color = Color(0xFF858A94), fontSize = 10.sp)
-            }
+
             AccordionSection("MÁSCARAS", "Seleção localizada e ferramentas de pincel", masksExpanded, { masksExpanded = !masksExpanded }) {
                 Text("TIPO DE MÁSCARA", color = Color(0xFFB7F36B), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -698,17 +744,46 @@ private fun buildAdjustmentMatrix(
     )
 }
 
+
+@Composable
+private fun InteractiveCurveGraph(points: List<Float>, accent: Color, onChanged: (Int, Float) -> Unit) {
+    Canvas(Modifier.fillMaxWidth().height(190.dp).background(Color(0xFF111318), RoundedCornerShape(10.dp))
+        .pointerInput(Unit) {
+            detectDragGestures { change, _ ->
+                val x = change.position.x.coerceIn(0f, size.width.toFloat())
+                val y = change.position.y.coerceIn(0f, size.height.toFloat())
+                val index = ((x / size.width) * 4f).toInt().coerceIn(0, 4)
+                onChanged(index, (1f - y / size.height).coerceIn(0f, 1f))
+                change.consume()
+            }
+        }.padding(10.dp)) {
+        val w = size.width; val h = size.height
+        for (i in 0..4) {
+            drawLine(Color(0xFF343943), Offset(w * i / 4f, 0f), Offset(w * i / 4f, h), 1f)
+            drawLine(Color(0xFF343943), Offset(0f, h * i / 4f), Offset(w, h * i / 4f), 1f)
+        }
+        val curve = Path()
+        points.forEachIndexed { i, value ->
+            val p = Offset(w * i / 4f, h * (1f - value.coerceIn(0f, 1f)))
+            if (i == 0) curve.moveTo(p.x, p.y) else curve.lineTo(p.x, p.y)
+        }
+        drawPath(curve, accent, style = Stroke(width = 3.dp.toPx()))
+        points.forEachIndexed { i, value -> drawCircle(accent, 6.dp.toPx(), Offset(w * i / 4f, h * (1f - value.coerceIn(0f, 1f)))) }
+    }
+}
+
 @Composable
 private fun AdjustmentRow(
     label: String,
     value: Float,
     range: ClosedFloatingPointRange<Float>,
     onValueChange: (Float) -> Unit,
-    format: String
+    format: String,
+    accent: Color? = null
 ) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
         Text(label, color = Color(0xFFD7D9DE), fontSize = 12.sp, modifier = Modifier.size(width = 82.dp, height = 22.dp))
-        Slider(value = value, onValueChange = onValueChange, valueRange = range, modifier = Modifier.weight(1f))
+        Slider(value = value, onValueChange = onValueChange, valueRange = range, modifier = Modifier.weight(1f), colors = accent?.let { androidx.compose.material3.SliderDefaults.colors(thumbColor = it, activeTrackColor = it, inactiveTrackColor = it.copy(alpha = 0.28f)) } ?: androidx.compose.material3.SliderDefaults.colors())
         Text(String.format(java.util.Locale.US, format, value), color = Color.White, fontSize = 11.sp, modifier = Modifier.padding(start = 8.dp))
     }
 }
