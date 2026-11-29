@@ -140,7 +140,7 @@ fun applyLocalMask(
                 val gray = 0.213f * oldR + 0.715f * oldG + 0.072f * oldB
                 val sat = 1f + (localSaturation - 1f) * mask
                 val gain = 1f + (exposure - 1f) * mask
-                val contrast = localContrast.coerceIn(0f, 2f)
+                val contrast = 1f + (localContrast.coerceIn(0f, 2f) - 1f) * mask
                 val red = (gray + (oldR - gray) * sat) * gain
                 val green = (gray + (oldG - gray) * sat) * gain
                 val blue = (gray + (oldB - gray) * sat) * gain
