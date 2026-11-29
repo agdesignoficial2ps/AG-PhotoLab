@@ -135,6 +135,21 @@ private fun PhotoLabHome() {
     var blacks by remember { mutableFloatStateOf(0f) }
     var whites by remember { mutableFloatStateOf(0f) }
     var highlights by remember { mutableFloatStateOf(0f) }
+    var texture by remember { mutableFloatStateOf(0f) }
+    var clarity by remember { mutableFloatStateOf(0f) }
+    var dehaze by remember { mutableFloatStateOf(0f) }
+    var vignette by remember { mutableFloatStateOf(0f) }
+    var grain by remember { mutableFloatStateOf(0f) }
+    var glowIntensity by remember { mutableFloatStateOf(0f) }
+    var glowFluorescence by remember { mutableFloatStateOf(0f) }
+    var glowDiffusion by remember { mutableFloatStateOf(0f) }
+    var glowIrradiation by remember { mutableFloatStateOf(0f) }
+    var glowMotion by remember { mutableFloatStateOf(0f) }
+    var sharpening by remember { mutableFloatStateOf(0f) }
+    var noiseReduction by remember { mutableFloatStateOf(0f) }
+    var colorNoise by remember { mutableFloatStateOf(0f) }
+    var detailAmount by remember { mutableFloatStateOf(50f) }
+    var detailSmoothness by remember { mutableFloatStateOf(50f) }
     val curveMasterPoints = remember { mutableStateListOf(0f, 0.25f, 0.5f, 0.75f, 1f) }
     val curveRedPoints = remember { mutableStateListOf(0f, 0.25f, 0.5f, 0.75f, 1f) }
     val curveGreenPoints = remember { mutableStateListOf(0f, 0.25f, 0.5f, 0.75f, 1f) }
@@ -280,6 +295,8 @@ private fun PhotoLabHome() {
     var lightingExpanded by rememberSaveable { mutableStateOf(true) }
     var colorExpanded by rememberSaveable { mutableStateOf(true) }
     var colorMixExpanded by rememberSaveable { mutableStateOf(false) }
+    var effectsExpanded by rememberSaveable { mutableStateOf(false) }
+    var detailExpanded by rememberSaveable { mutableStateOf(false) }
     var lutExpanded by rememberSaveable { mutableStateOf(false) }
     var videoLooksExpanded by rememberSaveable { mutableStateOf(true) }
     var curvesExpanded by rememberSaveable { mutableStateOf(false) }
@@ -509,6 +526,38 @@ private fun PhotoLabHome() {
                         curveMaster = 1f; curveRed = 1f; curveGreen = 1f; curveBlue = 1f
                     }) { Text("Redefinir ajustes", color = Color(0xFFB7F36B)) }
                 }
+            }
+            AccordionSection("EFEITOS", "Textura, atmosfera, vinheta e granulado", effectsExpanded, { effectsExpanded = !effectsExpanded }) {
+                Text("PRESENÇA E ATMOSFERA", color = Color(0xFFB7F36B), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                AdjustmentRow("Textura", texture, -100f..100f, { texture = it }, "%.0f")
+                AdjustmentRow("Claridade", clarity, -100f..100f, { clarity = it }, "%.0f")
+                AdjustmentRow("Desembaçar", dehaze, -100f..100f, { dehaze = it }, "%.0f")
+                Text("VINHETA E GRANULADO", color = Color(0xFFB7F36B), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                AdjustmentRow("Vinheta", vignette, -100f..100f, { vignette = it }, "%.0f")
+                AdjustmentRow("Granulado", grain, 0f..100f, { grain = it }, "%.0f")
+                Text("BRILHO", color = Color(0xFFB7F36B), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                AdjustmentRow("Intensidade", glowIntensity, 0f..100f, { glowIntensity = it }, "%.0f")
+                AdjustmentRow("Fluorescência", glowFluorescence, 0f..100f, { glowFluorescence = it }, "%.0f")
+                AdjustmentRow("Difusão", glowDiffusion, 0f..100f, { glowDiffusion = it }, "%.0f")
+                AdjustmentRow("Irradiação", glowIrradiation, 0f..100f, { glowIrradiation = it }, "%.0f")
+                AdjustmentRow("Movimento", glowMotion, 0f..100f, { glowMotion = it }, "%.0f")
+                TextButton(onClick = {
+                    texture = 0f; clarity = 0f; dehaze = 0f; vignette = 0f; grain = 0f
+                    glowIntensity = 0f; glowFluorescence = 0f; glowDiffusion = 0f; glowIrradiation = 0f; glowMotion = 0f
+                }) { Text("Redefinir efeitos", color = Color(0xFFB7F36B)) }
+            }
+            AccordionSection("DETALHE", "Nitidez e redução de ruído", detailExpanded, { detailExpanded = !detailExpanded }) {
+                Text("NITIDEZ", color = Color(0xFFB7F36B), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                AdjustmentRow("Intensidade", sharpening, 0f..100f, { sharpening = it }, "%.0f")
+                Text("REDUÇÃO DE RUÍDO", color = Color(0xFFB7F36B), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                AdjustmentRow("Ruído", noiseReduction, 0f..100f, { noiseReduction = it }, "%.0f")
+                AdjustmentRow("Ruído de cor", colorNoise, 0f..100f, { colorNoise = it }, "%.0f")
+                Text("AJUSTE FINO", color = Color(0xFFB7F36B), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                AdjustmentRow("Detalhe", detailAmount, 0f..100f, { detailAmount = it }, "%.0f")
+                AdjustmentRow("Suavidade", detailSmoothness, 0f..100f, { detailSmoothness = it }, "%.0f")
+                TextButton(onClick = {
+                    sharpening = 0f; noiseReduction = 0f; colorNoise = 0f; detailAmount = 50f; detailSmoothness = 50f
+                }) { Text("Redefinir detalhe", color = Color(0xFFB7F36B)) }
             }
             AccordionSection("MIX DE CORES", "Ajuste individual de oito faixas de cor", colorMixExpanded, { colorMixExpanded = !colorMixExpanded }) {
                 val mixNames = listOf("Vermelho", "Laranja", "Amarelo", "Verde", "Azul-piscina", "Azul", "Violeta", "Rosa")
