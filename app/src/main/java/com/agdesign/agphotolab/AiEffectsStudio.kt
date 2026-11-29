@@ -93,7 +93,7 @@ private val videoAiEffects = listOf(
 )
 
 @Composable
-fun AiEffectsStudio(onBack: () -> Unit, sourceBitmap: Bitmap? = null, embedded: Boolean = false) {
+fun AiEffectsStudio(onBack: () -> Unit, sourceBitmap: Bitmap? = null, embedded: Boolean = false, onApplyEffect: (String, Float) -> Unit = { _, _ -> }) {
     var videoFolder by remember { mutableStateOf(false) }
     var selectedEffect by remember { mutableStateOf("") }
     var strength by remember { mutableStateOf(0.65f) }
@@ -190,21 +190,30 @@ fun AiEffectsStudio(onBack: () -> Unit, sourceBitmap: Bitmap? = null, embedded: 
                     Text("${(strength * 100).toInt()}%", color = AiLime, fontSize = 11.sp, modifier = Modifier.weight(1f))
                     TextButton(onClick = { strength = 0.65f; applied = false }) { Text("Redefinir", color = AiLime) }
                 }
-                Button(onClick = { applied = true }, modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(containerColor = AiLime, contentColor = Color(0xFF101114))) {
-                    Text(if (applied) "Amostra configurada" else "Aplicar ajuste à amostra")
+                val realPersonEffect = !videoFolder && selectedEffect in listOf("Remover fundo", "Desfoque de fundo", "Trocar fundo")
+                Button(
+                    onClick = { applied = true; onApplyEffect(selectedEffect, strength) },
+                    enabled = realPersonEffect,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = AiLime, contentColor = Color(0xFF101114), disabledContainerColor = Color(0xFF343943), disabledContentColor = AiMuted)
+                ) {
+                    Text(if (applied) "Executado na foto" else if (realPersonEffect) "Executar IA na foto" else "Motor ainda não integrado")
                 }
                 Text(
-                    if (selectedEffect.contains("fundo", true) || selectedEffect.contains("céu", true) || selectedEffect.contains("pessoa", true) || selectedEffect.contains("objeto", true))
-                        "Este efeito exige segmentação/rastreamento por IA. O painel e a intensidade estão disponíveis, mas o recorte automático ainda depende da integração desse mecanismo."
+                    if (realPersonEffect)
+                        "Este recurso usa segmentação real de pessoas no aparelho. Trocar fundo usa um cenário azul em degradê nesta primeira versão. A precisão depende da foto e da iluminação."
+                    else if (selectedEffect.contains("céu", true))
+                        "A troca de céu ainda precisa de um modelo específico de segmentação de céu e geração/composição. Não está ativa nesta versão."
+                    else if (selectedEffect.contains("pessoa", true) || selectedEffect.contains("objeto", true))
+                        "Remover uma pessoa ou objeto de dentro da cena exige preenchimento generativo (inpainting), diferente de separar uma pessoa do fundo. Esse motor ainda será integrado."
                     else
-                        "A amostra é demonstrativa. O processamento final deste efeito será ativado quando seu motor específico estiver integrado.",
+                        "Este efeito ainda não possui motor de processamento integrado. O botão ficará indisponível até estar realmente funcional.",
                     color = AiMuted, fontSize = 10.sp
                 )
             }
         }
         Text(
-            "PRÉVIAS: as miniaturas mostram uma referência visual do efeito sobre a foto selecionada. Elas não representam ainda o processamento real de recorte, rastreamento, remoção ou geração por IA.",
+            "SEGMENTAÇÃO REAL DISPONÍVEL PARA FOTO: remover fundo, desfocar fundo e trocar por cenário azul em degradê. Efeitos de céu, remoção de objetos e ferramentas de vídeo exigem motores próprios e permanecem identificados como não integrados.",
             color = AiMuted, fontSize = 10.sp
         )
     }
