@@ -134,6 +134,7 @@ private fun PhotoLabHome() {
     val aiScope = rememberCoroutineScope()
     var manualRotation by rememberSaveable { mutableStateOf(0) }
     var cropAspect by rememberSaveable { mutableFloatStateOf(0f) }
+    var pendingCropAspect by rememberSaveable { mutableFloatStateOf(0f) }
     var cropWidth by rememberSaveable { mutableStateOf("1080") }
     var cropHeight by rememberSaveable { mutableStateOf("1080") }
     var mobileMenuExpanded by remember { mutableStateOf(false) }
@@ -510,16 +511,7 @@ private fun PhotoLabHome() {
 
     @Composable
     fun mediaPanel(modifier: Modifier = Modifier) {
-        Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(selectedKind, color = Color(0xFFB7F36B), fontSize = 12.sp)
-            Text("Zoom: use dois dedos para aproximar ou afastar. Ampliação máxima de 5×.", color = Color(0xFF858A94), fontSize = 10.sp)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                Button(onClick = { imagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                    modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB7F36B), contentColor = Color(0xFF101114))) { Text("Abrir foto") }
-                Button(onClick = { videoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)) },
-                    modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF30343C), contentColor = Color.White)) { Text("Abrir vídeo") }
-            }
-        }
+        // A seleção de mídia é feita diretamente pelo quadro principal de pré-visualização.
     }
 
     @Composable
@@ -1039,18 +1031,39 @@ private fun PhotoLabHome() {
                                         }
                                         Text("PROPORÇÃO", color = Color(0xFFB7F36B), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                            listOf("Original" to 0f, "Instagram 1:1" to 1f, "Instagram 4:5" to 0.8f, "TikTok 9:16" to (9f/16f)).forEach { (label, ratio) ->
-                                                TextButton(onClick = { cropAspect = ratio }) {
-                                                    Text(label, color = if (cropAspect == ratio) Color(0xFFB7F36B) else Color.White, fontSize = 10.sp)
+                                            listOf(
+                                                "Original" to 0f,
+                                                "Instagram 1:1" to 1f,
+                                                "Instagram 4:5" to 0.8f,
+                                                "TikTok 9:16" to (9f / 16f),
+                                                "16:9" to (16f / 9f)
+                                            ).forEach { (label, ratio) ->
+                                                TextButton(onClick = { pendingCropAspect = ratio }) {
+                                                    Text(label, color = if (pendingCropAspect == ratio) Color(0xFFB7F36B) else Color.White, fontSize = 10.sp)
                                                 }
                                             }
+                                        }
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Button(
+                                                onClick = { cropAspect = pendingCropAspect },
+                                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB7F36B), contentColor = Color(0xFF101114))
+                                            ) { Text("Confirmar proporção") }
+                                            Text(
+                                                if (cropAspect == pendingCropAspect) "Proporção aplicada" else "Toque para aplicar",
+                                                color = Color(0xFF858A94),
+                                                fontSize = 10.sp
+                                            )
                                         }
                                         Text("DIMENSÃO PERSONALIZADA (px)", color = Color(0xFFB7F36B), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                             androidx.compose.material3.OutlinedTextField(value = cropWidth, onValueChange = { cropWidth = it.filter(Char::isDigit).take(5) }, label = { Text("Largura") }, modifier = Modifier.weight(1f), singleLine = true)
                                             androidx.compose.material3.OutlinedTextField(value = cropHeight, onValueChange = { cropHeight = it.filter(Char::isDigit).take(5) }, label = { Text("Altura") }, modifier = Modifier.weight(1f), singleLine = true)
                                         }
-                                        Text("A proporção escolhida será aplicada ao exportar. Dimensões personalizadas definem a resolução final.", color = Color(0xFF858A94), fontSize = 10.sp)
+                                        Text("A proporção só é aplicada após tocar em Confirmar proporção e será usada no corte da exportação. Dimensões personalizadas definem a resolução final.", color = Color(0xFF858A94), fontSize = 10.sp)
                                     }
                                 }
                                 "Predefinições" -> looksPanel()
