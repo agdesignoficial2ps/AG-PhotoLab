@@ -215,6 +215,20 @@ private fun PhotoLabHome() {
     var localMaskSaturation by rememberSaveable { mutableFloatStateOf(1f) }
     var localMaskContrast by rememberSaveable { mutableFloatStateOf(1f) }
     var localMaskTemperature by rememberSaveable { mutableFloatStateOf(0f) }
+    var localMaskTint by rememberSaveable { mutableFloatStateOf(0f) }
+    var localMaskHue by rememberSaveable { mutableFloatStateOf(0f) }
+    var localMaskHighlights by rememberSaveable { mutableFloatStateOf(0f) }
+    var localMaskShadows by rememberSaveable { mutableFloatStateOf(0f) }
+    var localMaskWhites by rememberSaveable { mutableFloatStateOf(0f) }
+    var localMaskBlacks by rememberSaveable { mutableFloatStateOf(0f) }
+    var localMaskTexture by rememberSaveable { mutableFloatStateOf(0f) }
+    var localMaskClarity by rememberSaveable { mutableFloatStateOf(0f) }
+    var localMaskDehaze by rememberSaveable { mutableFloatStateOf(0f) }
+    var localMaskSharpening by rememberSaveable { mutableFloatStateOf(0f) }
+    var localMaskNoise by rememberSaveable { mutableFloatStateOf(0f) }
+    var localMaskMoiré by rememberSaveable { mutableFloatStateOf(0f) }
+    var localMaskFringe by rememberSaveable { mutableFloatStateOf(0f) }
+    var activeMaskTab by rememberSaveable { mutableStateOf("Luz") }
     var maskedPreviewBitmap by remember { mutableStateOf<Bitmap?>(null) }
 
     val imagePicker = rememberLauncherForActivityResult(
@@ -375,7 +389,7 @@ private fun PhotoLabHome() {
     var maskStatus by remember { mutableStateOf("Escolha uma máscara para começar.") }
     var colorRangeHue by rememberSaveable { mutableFloatStateOf(210f) }
     val currentMaskPoints = maskPoints.toList()
-    LaunchedEffect(detailPreviewBitmap, selectedMask, currentMaskPoints, maskStart, maskEnd, brushSize, localMaskExposure, localMaskSaturation, localMaskContrast, localMaskTemperature, colorRangeHue) {
+    LaunchedEffect(detailPreviewBitmap, selectedMask, currentMaskPoints, maskStart, maskEnd, brushSize, localMaskExposure, localMaskSaturation, localMaskContrast, localMaskTemperature, localMaskTint, localMaskHue, localMaskHighlights, localMaskShadows, localMaskWhites, localMaskBlacks, localMaskTexture, localMaskClarity, localMaskDehaze, localMaskSharpening, localMaskNoise, localMaskMoiré, localMaskFringe, colorRangeHue) {
         val source = detailPreviewBitmap ?: mixPreviewBitmap ?: lutPreviewBitmap ?: previewBitmap
         val manual = selectedMask in listOf("Pincel", "Degradê linear", "Degradê radial")
         maskedPreviewBitmap = if (source != null && (manual || selectedMask != "Intervalo de profundidade")) {
@@ -406,7 +420,7 @@ private fun PhotoLabHome() {
                             else -> "Máscara manual aplicada."
                         }
                         applyLocalMask(working, internalType, currentMaskPoints, maskStart, maskEnd, brushSize,
-                            localMaskExposure, localMaskSaturation, autoMask?.first, autoMask?.second?.first ?: 0, autoMask?.second?.second ?: 0, localMaskContrast, localMaskTemperature)
+                            localMaskExposure, localMaskSaturation, autoMask?.first, autoMask?.second?.first ?: 0, autoMask?.second?.second ?: 0, localMaskContrast, localMaskTemperature, localMaskTint, localMaskHue, localMaskHighlights, localMaskShadows, localMaskWhites, localMaskBlacks, localMaskTexture, localMaskClarity, localMaskDehaze, localMaskSharpening, localMaskNoise, localMaskMoiré, localMaskFringe)
                     }
                 }.getOrNull()
             }
@@ -843,20 +857,71 @@ private fun PhotoLabHome() {
                         Text("Arraste na foto para posicionar e dimensionar o degradê.", color = Color.White, fontSize = 11.sp)
                     } else if (selectedMask == "Gama de cores" || selectedMask == "Intervalo de cores") {
                         Text("Ajuste o matiz para definir a faixa de cores que será selecionada.", color = Color.White, fontSize = 10.sp)
-                        AdjustmentRow("Matiz", colorRangeHue, 0f..360f, { colorRangeHue = it }, "%.0f°")
+                        AdjustmentRow("Matiz da seleção", colorRangeHue, 0f..360f, { colorRangeHue = it }, "%.0f°")
                     } else {
-                        Text("A seleção é calculada automaticamente. Assunto e fundo usam segmentação de pessoa; céu é estimado por cor e posição.", color = Color.White, fontSize = 10.sp)
+                        Text("A seleção é calculada automaticamente. Os ajustes abaixo afetam somente a área selecionada.", color = Color.White, fontSize = 10.sp)
                     }
-                    Text("AJUSTES APLICADOS SOMENTE NA MÁSCARA", color = Color(0xFFB7F36B), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    AdjustmentRow("Exposição", localMaskExposure, -2f..2f, { localMaskExposure = it }, "%.1f")
-                    AdjustmentRow("Saturação", localMaskSaturation, 0f..2f, { localMaskSaturation = it }, "%.2f")
-                    AdjustmentRow("Contraste", localMaskContrast, 0f..2f, { localMaskContrast = it }, "%.2f")
-                    AdjustmentRow("Temperatura", localMaskTemperature, -100f..100f, { localMaskTemperature = it }, "%.0f")
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        TextButton(onClick = { clearCurrentMask(); maskedPreviewBitmap = null }) { Text("Limpar máscara", color = Color(0xFFB7F36B)) }
-                        TextButton(onClick = { localMaskExposure = 0f; localMaskSaturation = 1f; localMaskContrast = 1f; localMaskTemperature = 0f; brushSize = 0.045f }) {
-                            Text("Redefinir ajustes", color = Color(0xFFB7F36B))
+                    Text("AJUSTES DA MÁSCARA", color = Color(0xFFB7F36B), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    val maskTabs = listOf("Luz" to "☼", "Cor" to "◉", "Efeito" to "✧", "Detalhes" to "◇", "Ótica" to "◎")
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        maskTabs.forEach { (tab, glyph) ->
+                            Column(
+                                Modifier.weight(1f).background(
+                                    if (activeMaskTab == tab) Color(0xFF343B2D) else Color(0xFF20242B),
+                                    RoundedCornerShape(8.dp)
+                                ).clickable { activeMaskTab = tab }.padding(vertical = 8.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Text(glyph, color = if (activeMaskTab == tab) Color(0xFFB7F36B) else Color(0xFFB8BEC8), fontSize = 19.sp)
+                                Text(tab, color = if (activeMaskTab == tab) Color(0xFFB7F36B) else Color.White, fontSize = 9.sp, fontWeight = if (activeMaskTab == tab) FontWeight.Bold else FontWeight.Normal)
+                            }
                         }
+                    }
+                    Column(
+                        Modifier.fillMaxWidth().background(Color(0xFF20242B), RoundedCornerShape(10.dp)).padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        when (activeMaskTab) {
+                            "Luz" -> {
+                                AdjustmentRow("Exposição", localMaskExposure, -2f..2f, { localMaskExposure = it }, "%.1f")
+                                AdjustmentRow("Contraste", localMaskContrast, 0f..2f, { localMaskContrast = it }, "%.2f")
+                                AdjustmentRow("Realces", localMaskHighlights, -100f..100f, { localMaskHighlights = it }, "%.0f")
+                                AdjustmentRow("Sombras", localMaskShadows, -100f..100f, { localMaskShadows = it }, "%.0f")
+                                AdjustmentRow("Brancos", localMaskWhites, -100f..100f, { localMaskWhites = it }, "%.0f")
+                                AdjustmentRow("Pretos", localMaskBlacks, -100f..100f, { localMaskBlacks = it }, "%.0f")
+                            }
+                            "Cor" -> {
+                                AdjustmentRow("Temperatura", localMaskTemperature, -100f..100f, { localMaskTemperature = it }, "%.0f")
+                                AdjustmentRow("Matiz", localMaskTint, -100f..100f, { localMaskTint = it }, "%.0f")
+                                AdjustmentRow("Saturação", localMaskSaturation, 0f..2f, { localMaskSaturation = it }, "%.2f")
+                                AdjustmentRow("Matiz de cor", localMaskHue, -180f..180f, { localMaskHue = it }, "%.0f°")
+                            }
+                            "Efeito" -> {
+                                AdjustmentRow("Textura", localMaskTexture, -100f..100f, { localMaskTexture = it }, "%.0f")
+                                AdjustmentRow("Claridade", localMaskClarity, -100f..100f, { localMaskClarity = it }, "%.0f")
+                                AdjustmentRow("Desembaçar", localMaskDehaze, -100f..100f, { localMaskDehaze = it }, "%.0f")
+                            }
+                            "Detalhes" -> {
+                                AdjustmentRow("Nitidez", localMaskSharpening, 0f..100f, { localMaskSharpening = it }, "%.0f")
+                                AdjustmentRow("Redução de ruído", localMaskNoise, 0f..100f, { localMaskNoise = it }, "%.0f")
+                            }
+                            "Ótica" -> {
+                                AdjustmentRow("Reduzir moiré", localMaskMoiré, 0f..100f, { localMaskMoiré = it }, "%.0f")
+                                AdjustmentRow("Remover bordas", localMaskFringe, 0f..100f, { localMaskFringe = it }, "%.0f")
+                            }
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        TextButton(onClick = { clearCurrentMask(); maskedPreviewBitmap = null; maskCreated = false }) { Text("Limpar máscara", color = Color(0xFFB7F36B)) }
+                        TextButton(onClick = {
+                            localMaskExposure = 0f; localMaskSaturation = 1f; localMaskContrast = 1f
+                            localMaskTemperature = 0f; localMaskTint = 0f; localMaskHue = 0f
+                            localMaskHighlights = 0f; localMaskShadows = 0f; localMaskWhites = 0f; localMaskBlacks = 0f
+                            localMaskTexture = 0f; localMaskClarity = 0f; localMaskDehaze = 0f
+                            localMaskSharpening = 0f; localMaskNoise = 0f; localMaskMoiré = 0f; localMaskFringe = 0f
+                            brushSize = 0.045f
+                        }) { Text("Redefinir ajustes", color = Color(0xFFB7F36B)) }
                     }
                     Text(if (selectedKind == "Foto selecionada") "Máscara ativa: $selectedMask" else "Abra uma foto para usar as máscaras.", color = Color(0xFF858A94), fontSize = 10.sp)
                 }
