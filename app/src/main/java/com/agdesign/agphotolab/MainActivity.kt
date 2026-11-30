@@ -49,6 +49,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -130,6 +132,11 @@ private fun PhotoLabHome() {
     var aiStatus by remember { mutableStateOf("Selecione uma foto para usar a segmentação por IA.") }
     val aiScope = rememberCoroutineScope()
     var manualRotation by rememberSaveable { mutableStateOf(0) }
+    var cropAspect by rememberSaveable { mutableFloatStateOf(0f) }
+    var cropWidth by rememberSaveable { mutableStateOf("1080") }
+    var cropHeight by rememberSaveable { mutableStateOf("1080") }
+    var mobileMenuExpanded by remember { mutableStateOf(false) }
+    var tabletLayout by remember { mutableStateOf(false) }
     var flipHorizontal by rememberSaveable { mutableStateOf(false) }
     var flipVertical by rememberSaveable { mutableStateOf(false) }
     var exposure by remember { mutableFloatStateOf(0f) }
@@ -456,22 +463,61 @@ private fun PhotoLabHome() {
                         onShapeEnd = { p -> maskEnd = p }
                     )
                 }
-                Column(
-                    modifier = Modifier.align(Alignment.TopEnd)
-                        .background(Color(0xCC101114), RoundedCornerShape(10.dp))
-                        .padding(horizontal = 5.dp, vertical = 3.dp),
-                    horizontalAlignment = Alignment.End,
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    Text("GIRAR / ESPELHAR", color = Color(0xFFB7F36B), fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                        TextButton(onClick = { manualRotation = (manualRotation - 90 + 360) % 360 }, modifier = Modifier.size(38.dp)) { Text("↶", color = Color.White, fontSize = 20.sp) }
-                        TextButton(onClick = { manualRotation = (manualRotation + 90) % 360 }, modifier = Modifier.size(38.dp)) { Text("↷", color = Color.White, fontSize = 20.sp) }
-                        TextButton(onClick = { flipHorizontal = !flipHorizontal }, modifier = Modifier.size(38.dp)) { Text("⇋", color = if (flipHorizontal) Color(0xFFB7F36B) else Color.White, fontSize = 20.sp) }
-                        TextButton(onClick = { flipVertical = !flipVertical }, modifier = Modifier.size(38.dp)) { Text("⇵", color = if (flipVertical) Color(0xFFB7F36B) else Color.White, fontSize = 20.sp) }
+                if (tabletLayout) {
+                    Column(
+                        modifier = Modifier.align(Alignment.TopEnd)
+                            .background(Color(0xCC101114), RoundedCornerShape(10.dp))
+                            .padding(horizontal = 5.dp, vertical = 3.dp),
+                        horizontalAlignment = Alignment.End,
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text("GIRAR / ESPELHAR", color = Color(0xFFB7F36B), fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                            TextButton(onClick = { manualRotation = (manualRotation - 90 + 360) % 360 }, modifier = Modifier.size(38.dp)) { Text("↶", color = Color.White, fontSize = 20.sp) }
+                            TextButton(onClick = { manualRotation = (manualRotation + 90) % 360 }, modifier = Modifier.size(38.dp)) { Text("↷", color = Color.White, fontSize = 20.sp) }
+                            TextButton(onClick = { flipHorizontal = !flipHorizontal }, modifier = Modifier.size(38.dp)) { Text("⇋", color = if (flipHorizontal) Color(0xFFB7F36B) else Color.White, fontSize = 20.sp) }
+                            TextButton(onClick = { flipVertical = !flipVertical }, modifier = Modifier.size(38.dp)) { Text("⇵", color = if (flipVertical) Color(0xFFB7F36B) else Color.White, fontSize = 20.sp) }
+                        }
+                        TextButton(onClick = { manualRotation = 0; flipHorizontal = false; flipVertical = false }, modifier = Modifier.height(26.dp)) {
+                            Text("Redefinir orientação", color = Color(0xFFB7F36B), fontSize = 9.sp)
+                        }
                     }
-                    TextButton(onClick = { manualRotation = 0; flipHorizontal = false; flipVertical = false }, modifier = Modifier.height(26.dp)) {
-                        Text("Redefinir orientação", color = Color(0xFFB7F36B), fontSize = 9.sp)
+    
+                } else {
+                    Box(Modifier.align(Alignment.TopEnd)) {
+                        TextButton(onClick = { mobileMenuExpanded = true },
+                            modifier = Modifier.background(Color(0xCC101114), RoundedCornerShape(10.dp))) {
+                            Text("⋮", color = Color.White, fontSize = 24.sp)
+                        }
+                        DropdownMenu(expanded = mobileMenuExpanded, onDismissRequest = { mobileMenuExpanded = false }) {
+                            DropdownMenuItem(text = { Text("Exportar JPEG") }, onClick = {
+                                mobileMenuExpanded = false
+                                val source = aiProcessedBitmap ?: maskedPreviewBitmap ?: detailPreviewBitmap ?: mixPreviewBitmap ?: lutPreviewBitmap ?: previewBitmap
+                                if (source == null || selectedKind != "Foto selecionada") {
+                                    exportStatus = "Selecione uma foto antes de exportar."
+                                } else {
+                                    val adjusted = Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888)
+                                    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                                        colorFilter = ColorMatrixColorFilter(buildAdjustmentMatrix(exposure, contrast, saturation, temperature, tint, vibrance, curveMaster, curveRed, curveGreen, curveBlue, shadows, blacks, whites, highlights).values)
+                                    }
+                                    android.graphics.Canvas(adjusted).drawBitmap(source, 0f, 0f, paint)
+                                    exportBitmap = cropBitmapToAspect(adjusted, cropAspect)
+                                    photoExporter.launch("AG-PhotoLab-${System.currentTimeMillis()}.jpg")
+                                }
+                            })
+                            DropdownMenuItem(text = { Text("Voltar edição") }, onClick = {
+                                mobileMenuExpanded = false
+                                exportStatus = "Desfazer: histórico de edição será disponibilizado para os ajustes nesta etapa."
+                            })
+                            DropdownMenuItem(text = { Text("Avançar edição") }, onClick = {
+                                mobileMenuExpanded = false
+                                exportStatus = "Refazer: histórico de edição será disponibilizado para os ajustes nesta etapa."
+                            })
+                            DropdownMenuItem(text = { Text("Exportar DNG / RAW") }, onClick = {
+                                mobileMenuExpanded = false
+                                exportStatus = "DNG/RAW exige dados RAW originais da câmera; não é possível converter JPEG em RAW verdadeiro."
+                            })
+                        }
                     }
                 }
                 if (selectedKind == "Vídeo selecionado") {
@@ -870,6 +916,7 @@ private fun PhotoLabHome() {
     Surface(modifier = Modifier.fillMaxSize(), color = Color(0xFF101114)) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val tablet = maxWidth >= 700.dp
+            tabletLayout = tablet
             Column(Modifier.fillMaxSize().padding(horizontal = if (tablet) 16.dp else 12.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -903,9 +950,32 @@ private fun PhotoLabHome() {
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             when (selectedMobileTool) {
-                                "Ações" -> mediaPanel()
+                                "Cortar" -> {
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text("GIRAR E ESPELHAR", color = Color(0xFFB7F36B), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            TextButton(onClick = { manualRotation = (manualRotation - 90 + 360) % 360 }) { Text("↶ Girar", color = Color.White) }
+                                            TextButton(onClick = { manualRotation = (manualRotation + 90) % 360 }) { Text("Girar ↷", color = Color.White) }
+                                            TextButton(onClick = { flipHorizontal = !flipHorizontal }) { Text("⇋", color = Color.White) }
+                                            TextButton(onClick = { flipVertical = !flipVertical }) { Text("⇵", color = Color.White) }
+                                        }
+                                        Text("PROPORÇÃO", color = Color(0xFFB7F36B), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            listOf("Original" to 0f, "Instagram 1:1" to 1f, "Instagram 4:5" to 0.8f, "TikTok 9:16" to (9f/16f)).forEach { (label, ratio) ->
+                                                TextButton(onClick = { cropAspect = ratio }) {
+                                                    Text(label, color = if (cropAspect == ratio) Color(0xFFB7F36B) else Color.White, fontSize = 10.sp)
+                                                }
+                                            }
+                                        }
+                                        Text("DIMENSÃO PERSONALIZADA (px)", color = Color(0xFFB7F36B), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            androidx.compose.material3.OutlinedTextField(value = cropWidth, onValueChange = { cropWidth = it.filter(Char::isDigit).take(5) }, label = { Text("Largura") }, modifier = Modifier.weight(1f), singleLine = true)
+                                            androidx.compose.material3.OutlinedTextField(value = cropHeight, onValueChange = { cropHeight = it.filter(Char::isDigit).take(5) }, label = { Text("Altura") }, modifier = Modifier.weight(1f), singleLine = true)
+                                        }
+                                        Text("A proporção escolhida será aplicada ao exportar. Dimensões personalizadas definem a resolução final.", color = Color(0xFF858A94), fontSize = 10.sp)
+                                    }
+                                }
                                 "Predefinições" -> looksPanel()
-                                "Cortar" -> mediaPanel()
                                 "Editar" -> toolsPanel()
                                 "Máscara" -> {
                                     masksExpanded = true
@@ -924,7 +994,7 @@ private fun PhotoLabHome() {
                             horizontalArrangement = Arrangement.SpaceEvenly,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            listOf("Ações", "Predefinições", "Cortar", "Editar", "Máscara", "Remover").forEach { item ->
+                            listOf("Cortar", "Predefinições", "Editar", "Máscara", "Remover").forEach { item ->
                                 val active = selectedMobileTool == item
                                 Column(
                                     Modifier.weight(1f).clickable {
@@ -946,7 +1016,6 @@ private fun PhotoLabHome() {
                                 ) {
                                     Text(
                                         when (item) {
-                                            "Ações" -> "✧"
                                             "Predefinições" -> "◉"
                                             "Cortar" -> "⌗"
                                             "Editar" -> "☷"
@@ -1060,6 +1129,23 @@ private fun AccordionSection(
             ) { content() }
         }
     }
+}
+
+private fun cropBitmapToAspect(source: Bitmap, aspect: Float): Bitmap {
+    if (aspect <= 0f) return source
+    val sourceAspect = source.width.toFloat() / source.height.toFloat()
+    val width: Int
+    val height: Int
+    if (sourceAspect > aspect) {
+        height = source.height
+        width = (height * aspect).toInt().coerceIn(1, source.width)
+    } else {
+        width = source.width
+        height = (width / aspect).toInt().coerceIn(1, source.height)
+    }
+    val left = (source.width - width) / 2
+    val top = (source.height - height) / 2
+    return Bitmap.createBitmap(source, left, top, width, height)
 }
 
 private fun buildAdjustmentMatrix(
