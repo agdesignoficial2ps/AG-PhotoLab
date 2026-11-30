@@ -530,7 +530,7 @@ private fun PhotoLabHome() {
                         alpha = 0.42f
                     )
                 }
-                if (masksExpanded && selectedKind == "Foto selecionada" && selectedMask in listOf("Pincel", "Degradê linear", "Degradê radial")) {
+                if (masksExpanded && activeMaskTab.isBlank() && selectedKind == "Foto selecionada" && selectedMask in listOf("Pincel", "Degradê linear", "Degradê radial")) {
                     LocalMaskOverlay(
                         type = when (selectedMask) { "Degradê linear" -> "Linear"; "Degradê radial" -> "Radial"; else -> "Pincel" },
                         points = currentMaskPoints, start = maskStart, end = maskEnd,
