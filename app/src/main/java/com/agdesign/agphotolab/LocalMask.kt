@@ -78,8 +78,8 @@ fun LocalMaskOverlay(
 fun createMaskOverlayBitmap(mask: FloatArray, width: Int, height: Int): Bitmap {
     require(width > 0 && height > 0 && mask.size >= width * height)
     val pixels = IntArray(width * height) { index ->
-        val alpha = (mask[index].coerceIn(0f, 1f) * 150f).toInt()
-        if (alpha <= 3) AndroidColor.TRANSPARENT else AndroidColor.argb(alpha, 92, 240, 165)
+        val alpha = (mask[index].coerceIn(0f, 1f) * 165f).toInt()
+        if (alpha <= 3) AndroidColor.TRANSPARENT else AndroidColor.argb(alpha, 255, 48, 64)
     }
     return Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also {
         it.setPixels(pixels, 0, width, 0, 0, width, height)
