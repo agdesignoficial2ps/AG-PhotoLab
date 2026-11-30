@@ -338,6 +338,7 @@ private fun PhotoLabHome() {
     var curvesExpanded by rememberSaveable { mutableStateOf(false) }
     var masksExpanded by rememberSaveable { mutableStateOf(false) }
     var aiExpanded by rememberSaveable { mutableStateOf(false) }
+    var selectedMobileTool by rememberSaveable { mutableStateOf("Editar") }
     var selectedMask by rememberSaveable { mutableStateOf("Pincel") }
     var maskStatus by remember { mutableStateOf("Escolha uma máscara para começar.") }
     var colorRangeHue by rememberSaveable { mutableFloatStateOf(210f) }
@@ -893,16 +894,77 @@ private fun PhotoLabHome() {
                 }
 
                 if (!tablet) {
-                    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         previewPanel(
-                            Modifier.fillMaxWidth()
-                                .height((maxHeight * 0.38f).coerceIn(190.dp, 320.dp))
+                            Modifier.fillMaxWidth().weight(1f).padding(horizontal = 2.dp)
                         )
                         Column(
-                            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                            Modifier.fillMaxWidth().weight(0.78f).verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            toolsPanel()
+                            when (selectedMobileTool) {
+                                "Ações" -> mediaPanel()
+                                "Predefinições" -> looksPanel()
+                                "Cortar" -> mediaPanel()
+                                "Editar" -> toolsPanel()
+                                "Máscara" -> {
+                                    masksExpanded = true
+                                    toolsPanel()
+                                }
+                                "Remover" -> {
+                                    aiExpanded = true
+                                    toolsPanel()
+                                }
+                            }
+                        }
+                        Row(
+                            Modifier.fillMaxWidth()
+                                .background(Color(0xFF1B1B1B), RoundedCornerShape(16.dp))
+                                .padding(horizontal = 3.dp, vertical = 5.dp),
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            listOf("Ações", "Predefinições", "Cortar", "Editar", "Máscara", "Remover").forEach { item ->
+                                val active = selectedMobileTool == item
+                                Column(
+                                    Modifier.weight(1f).clickable {
+                                        selectedMobileTool = item
+                                        lightingExpanded = item == "Editar"
+                                        colorExpanded = item == "Editar"
+                                        colorMixExpanded = false
+                                        autoRetouchExpanded = false
+                                        effectsExpanded = false
+                                        detailExpanded = false
+                                        lutExpanded = item == "Predefinições"
+                                        videoLooksExpanded = false
+                                        curvesExpanded = false
+                                        masksExpanded = item == "Máscara"
+                                        aiExpanded = item == "Remover"
+                                    }.padding(vertical = 5.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Text(
+                                        when (item) {
+                                            "Ações" -> "✧"
+                                            "Predefinições" -> "◉"
+                                            "Cortar" -> "⌗"
+                                            "Editar" -> "☷"
+                                            "Máscara" -> "◌"
+                                            else -> "◇"
+                                        },
+                                        color = if (active) Color(0xFFB7F36B) else Color(0xFFCCCCCC),
+                                        fontSize = 21.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        item,
+                                        color = if (active) Color(0xFFB7F36B) else Color(0xFFCCCCCC),
+                                        fontSize = 8.sp,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
                         }
                     }
                 } else if (layoutMode == "Estúdio" && tablet) {
