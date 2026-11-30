@@ -22,6 +22,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Path
@@ -82,6 +83,18 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
+
+private data class EditorSnapshot(
+    val exposure: Float, val contrast: Float, val saturation: Float, val temperature: Float, val tint: Float,
+    val vibrance: Float, val shadows: Float, val blacks: Float, val whites: Float, val highlights: Float,
+    val texture: Float, val clarity: Float, val dehaze: Float, val vignette: Float, val grain: Float,
+    val sharpening: Float, val noiseReduction: Float,
+    val localMaskExposure: Float, val localMaskSaturation: Float, val localMaskContrast: Float,
+    val localMaskTemperature: Float, val localMaskTint: Float, val localMaskHue: Float,
+    val localMaskHighlights: Float, val localMaskShadows: Float, val localMaskWhites: Float, val localMaskBlacks: Float,
+    val localMaskTexture: Float, val localMaskClarity: Float, val localMaskDehaze: Float,
+    val localMaskSharpening: Float, val localMaskNoise: Float, val localMaskMoire: Float, val localMaskFringe: Float
+)
 
 private data class ColorLook(
     val name: String,
@@ -236,6 +249,44 @@ private fun PhotoLabHome() {
     var selectionMaskHeight by remember { mutableStateOf(0) }
     var selectionOverlayBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var maskedPreviewBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var maskConfirmed by rememberSaveable { mutableStateOf(false) }
+    val undoHistory = remember { mutableStateListOf<EditorSnapshot>() }
+    val redoHistory = remember { mutableStateListOf<EditorSnapshot>() }
+    var historyReady by remember { mutableStateOf(false) }
+    var lastEditorSnapshot by remember { mutableStateOf<EditorSnapshot?>(null) }
+
+    fun captureEditorSnapshot() = EditorSnapshot(exposure, contrast, saturation, temperature, tint, vibrance, shadows, blacks, whites, highlights, texture, clarity, dehaze, vignette, grain, sharpening, noiseReduction, localMaskExposure, localMaskSaturation, localMaskContrast, localMaskTemperature, localMaskTint, localMaskHue, localMaskHighlights, localMaskShadows, localMaskWhites, localMaskBlacks, localMaskTexture, localMaskClarity, localMaskDehaze, localMaskSharpening, localMaskNoise, localMaskMoire, localMaskFringe)
+    fun restoreEditorSnapshot(snapshot: EditorSnapshot) {
+        exposure = snapshot.exposure; contrast = snapshot.contrast; saturation = snapshot.saturation
+        temperature = snapshot.temperature; tint = snapshot.tint; vibrance = snapshot.vibrance
+        shadows = snapshot.shadows; blacks = snapshot.blacks; whites = snapshot.whites; highlights = snapshot.highlights
+        texture = snapshot.texture; clarity = snapshot.clarity; dehaze = snapshot.dehaze; vignette = snapshot.vignette; grain = snapshot.grain
+        sharpening = snapshot.sharpening; noiseReduction = snapshot.noiseReduction
+        localMaskExposure = snapshot.localMaskExposure; localMaskSaturation = snapshot.localMaskSaturation; localMaskContrast = snapshot.localMaskContrast
+        localMaskTemperature = snapshot.localMaskTemperature; localMaskTint = snapshot.localMaskTint; localMaskHue = snapshot.localMaskHue
+        localMaskHighlights = snapshot.localMaskHighlights; localMaskShadows = snapshot.localMaskShadows; localMaskWhites = snapshot.localMaskWhites; localMaskBlacks = snapshot.localMaskBlacks
+        localMaskTexture = snapshot.localMaskTexture; localMaskClarity = snapshot.localMaskClarity; localMaskDehaze = snapshot.localMaskDehaze
+        localMaskSharpening = snapshot.localMaskSharpening; localMaskNoise = snapshot.localMaskNoise; localMaskMoire = snapshot.localMaskMoire; localMaskFringe = snapshot.localMaskFringe
+        lastEditorSnapshot = snapshot
+    }
+    fun undoEdit() {
+        if (undoHistory.isNotEmpty()) { val current = captureEditorSnapshot(); val previous = undoHistory.removeAt(undoHistory.lastIndex); redoHistory.add(current); restoreEditorSnapshot(previous) }
+    }
+    fun redoEdit() {
+        if (redoHistory.isNotEmpty()) { val current = captureEditorSnapshot(); val next = redoHistory.removeAt(redoHistory.lastIndex); undoHistory.add(current); restoreEditorSnapshot(next) }
+    }
+    LaunchedEffect(exposure, contrast, saturation, temperature, tint, vibrance, shadows, blacks, whites, highlights,
+        texture, clarity, dehaze, vignette, grain, sharpening, noiseReduction, localMaskExposure, localMaskSaturation,
+        localMaskContrast, localMaskTemperature, localMaskTint, localMaskHue, localMaskHighlights, localMaskShadows,
+        localMaskWhites, localMaskBlacks, localMaskTexture, localMaskClarity, localMaskDehaze, localMaskSharpening,
+        localMaskNoise, localMaskMoire, localMaskFringe) {
+        val current = captureEditorSnapshot(); val previous = lastEditorSnapshot
+        if (!historyReady) { lastEditorSnapshot = current; historyReady = true }
+        else if (previous != null && previous != current) {
+            undoHistory.add(previous); if (undoHistory.size > 60) undoHistory.removeAt(0)
+            redoHistory.clear(); lastEditorSnapshot = current
+        }
+    }
 
     val imagePicker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia()
@@ -505,6 +556,12 @@ private fun PhotoLabHome() {
                     contentDescription = "Pré-visualização da mídia selecionada",
                     modifier = Modifier.fillMaxSize()
                         .graphicsLayer(scaleX = previewScale, scaleY = previewScale, translationX = previewOffsetX, translationY = previewOffsetY)
+                        .pointerInput(Unit) {
+                            detectTapGestures(onDoubleTap = {
+                                if (previewScale > 1f) { previewScale = 1f; previewOffsetX = 0f; previewOffsetY = 0f }
+                                else { previewScale = 2.5f; previewOffsetX = 0f; previewOffsetY = 0f }
+                            })
+                        }
                         .pointerInput(Unit) {
                             detectTransformGestures { _, pan, zoom, _ ->
                                 val nextScale = (previewScale * zoom).coerceIn(1f, 5f)
@@ -949,8 +1006,20 @@ private fun PhotoLabHome() {
                             }
                         }
                     }
+                    if (maskReady) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Button(onClick = {
+                            clearCurrentMask(); maskedPreviewBitmap = null; selectionOverlayBitmap = null; activeSelectionMask = null
+                            maskReady = false; maskCreated = false; maskConfirmed = false; activeMaskTab = ""
+                            localMaskExposure = 0f; localMaskSaturation = 1f; localMaskContrast = 1f
+                            localMaskTemperature = 0f; localMaskTint = 0f; localMaskHue = 0f
+                            localMaskHighlights = 0f; localMaskShadows = 0f; localMaskWhites = 0f; localMaskBlacks = 0f
+                            localMaskTexture = 0f; localMaskClarity = 0f; localMaskDehaze = 0f
+                            localMaskSharpening = 0f; localMaskNoise = 0f; localMaskMoire = 0f; localMaskFringe = 0f
+                        }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF3A2428))) { Text("✕  Cancelar", color = Color.White) }
+                        Button(onClick = { maskConfirmed = true; maskStatus = "Máscara confirmada e aplicada à foto." }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB7F36B), contentColor = Color(0xFF101114))) { Text("✓  Confirmar") }
+                    }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        TextButton(onClick = { clearCurrentMask(); maskedPreviewBitmap = null; selectionOverlayBitmap = null; activeSelectionMask = null; maskReady = false; maskCreated = false; activeMaskTab = "" }) { Text("Limpar máscara", color = Color(0xFFB7F36B)) }
+                        TextButton(onClick = { clearCurrentMask(); maskedPreviewBitmap = null; selectionOverlayBitmap = null; activeSelectionMask = null; maskReady = false; maskCreated = false; maskConfirmed = false; activeMaskTab = "" }) { Text("Limpar máscara", color = Color(0xFFB7F36B)) }
                         TextButton(onClick = {
                             localMaskExposure = 0f; localMaskSaturation = 1f; localMaskContrast = 1f
                             localMaskTemperature = 0f; localMaskTint = 0f; localMaskHue = 0f
@@ -1003,6 +1072,7 @@ private fun PhotoLabHome() {
                                 maskReady = false
                                 activeMaskTab = ""
                                 maskCreated = true
+                                maskConfirmed = false
                                 maskMenuExpanded = false
                                 maskTutorialOption = null
                                 }
@@ -1014,7 +1084,7 @@ private fun PhotoLabHome() {
                     )
                 }
             }
-            AccordionSection("FERRAMENTAS DE IA", "Segmentação real de pessoas e efeitos inteligentes", aiExpanded, { aiExpanded = !aiExpanded }) {
+            if (selectedMobileTool != "Máscara") AccordionSection("FERRAMENTAS DE IA", "Segmentação real de pessoas e efeitos inteligentes", aiExpanded, { aiExpanded = !aiExpanded }) {
                 AiEffectsStudio(
                     onBack = {},
                     sourceBitmap = previewBitmap,
@@ -1073,6 +1143,8 @@ private fun PhotoLabHome() {
                             Text("0.7.0", color = Color(0xFF858A94), fontSize = 12.sp)
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(onClick = { undoEdit() }, enabled = undoHistory.isNotEmpty(), modifier = Modifier.size(34.dp)) { Text("↶", color = if (undoHistory.isNotEmpty()) Color.White else Color(0xFF555B65), fontSize = 22.sp) }
+                            TextButton(onClick = { redoEdit() }, enabled = redoHistory.isNotEmpty(), modifier = Modifier.size(34.dp)) { Text("↷", color = if (redoHistory.isNotEmpty()) Color.White else Color(0xFF555B65), fontSize = 22.sp) }
                             Box {
                                 TextButton(onClick = { mobileMenuExpanded = true }, modifier = Modifier.size(36.dp)) { Text("⋮", color = Color.White, fontSize = 23.sp) }
                                 DropdownMenu(expanded = mobileMenuExpanded, onDismissRequest = { mobileMenuExpanded = false }) {
