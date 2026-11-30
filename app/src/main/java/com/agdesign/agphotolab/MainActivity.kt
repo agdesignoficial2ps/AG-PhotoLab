@@ -369,6 +369,9 @@ private fun PhotoLabHome() {
     var aiExpanded by rememberSaveable { mutableStateOf(false) }
     var selectedMobileTool by rememberSaveable { mutableStateOf("Editar") }
     var selectedMask by rememberSaveable { mutableStateOf("Pincel") }
+    var maskMenuExpanded by rememberSaveable { mutableStateOf(false) }
+    var maskTutorialOption by rememberSaveable { mutableStateOf<String?>(null) }
+    var maskCreated by rememberSaveable { mutableStateOf(false) }
     var maskStatus by remember { mutableStateOf("Escolha uma máscara para começar.") }
     var colorRangeHue by rememberSaveable { mutableFloatStateOf(210f) }
     val currentMaskPoints = maskPoints.toList()
@@ -386,6 +389,7 @@ private fun PhotoLabHome() {
                     val internalType = when (selectedMask) {
                         "Degradê linear" -> "Linear"
                         "Degradê radial" -> "Radial"
+                        "Intervalo de cores" -> "Gama de cores"
                         else -> selectedMask
                     }
                     val autoMask = if (manual) null else createAutomaticSelectionMask(context, working, selectedMask, colorRangeHue)
@@ -787,47 +791,117 @@ private fun PhotoLabHome() {
                 }
             }
 
-            AccordionSection("MÁSCARAS", "Seleções automáticas e ferramentas locais", masksExpanded, { masksExpanded = !masksExpanded }) {
-                val maskOptions = listOf("Selecionar assunto", "Selecionar céu", "Selecionar fundo", "Pincel", "Degradê linear", "Degradê radial", "Gama de cores", "Intervalo de luminosidade", "Intervalo de profundidade")
-                Text("ESCOLHA O TIPO DE MÁSCARA", color = Color(0xFFB7F36B), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                maskOptions.chunked(3).forEach { group ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        group.forEach { option ->
-                            val active = selectedMask == option
-                            TextButton(onClick = { selectedMask = option; clearCurrentMask(); maskedPreviewBitmap = null },
-                                modifier = Modifier.weight(1f).background(if (active) Color(0xFFB7F36B) else Color(0xFF252830), RoundedCornerShape(8.dp))) {
-                                Text(option, color = if (active) Color(0xFF101114) else Color.White, fontSize = 9.sp, maxLines = 2)
+            AccordionSection("MÁSCARAS", "Seleções locais e automáticas", masksExpanded, { masksExpanded = !masksExpanded }) {
+                val maskGroups = listOf(
+                    listOf("Selecionar assunto" to "♙", "Selecionar céu" to "☁", "Selecionar fundo" to "▧"),
+                    listOf("Pincel" to "✎", "Degradê linear" to "▱", "Degradê radial" to "◉"),
+                    listOf("Gama de cores" to "◍", "Intervalo de cores" to "◌")
+                )
+                Column(
+                    Modifier.fillMaxWidth().background(Color(0xFF1B1E24), RoundedCornerShape(12.dp)).padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Criar máscara", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                            Text(if (maskCreated) "Ferramenta: $selectedMask" else "Escolha uma ferramenta para começar", color = Color(0xFF9298A2), fontSize = 10.sp)
+                        }
+                        TextButton(
+                            onClick = { maskMenuExpanded = !maskMenuExpanded },
+                            modifier = Modifier.size(44.dp).background(Color(0xFFB7F36B), RoundedCornerShape(10.dp))
+                        ) { Text(if (maskMenuExpanded) "−" else "⊕", color = Color(0xFF101114), fontSize = 25.sp, fontWeight = FontWeight.Bold) }
+                    }
+                    if (maskMenuExpanded) {
+                        maskGroups.forEachIndexed { groupIndex, group ->
+                            if (groupIndex > 0) androidx.compose.material3.HorizontalDivider(color = Color(0xFF414650), thickness = 1.dp)
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                group.forEach { (option, glyph) ->
+                                    TextButton(
+                                        onClick = { maskTutorialOption = option },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 5.dp)
+                                    ) {
+                                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                            Text(glyph, color = Color(0xFFB7F36B), fontSize = 21.sp, modifier = Modifier.width(28.dp))
+                                            Text(option, color = Color.White, fontSize = 12.sp)
+                                            Spacer(Modifier.weight(1f))
+                                            Text("›", color = Color(0xFF9298A2), fontSize = 20.sp)
+                                        }
+                                    }
+                                }
                             }
                         }
-                        repeat(3 - group.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
-                Text(maskStatus, color = Color(0xFFB7F36B), fontSize = 10.sp)
-                if (selectedMask == "Pincel") {
-                    Text("Pincele diretamente sobre a foto para definir a área.", color = Color.White, fontSize = 11.sp)
-                    AdjustmentRow("Tamanho", brushSize, 0.01f..0.12f, { brushSize = it }, "%.2f")
-                } else if (selectedMask == "Degradê linear" || selectedMask == "Degradê radial") {
-                    Text("Arraste na foto para posicionar e dimensionar o degradê.", color = Color.White, fontSize = 11.sp)
-                } else if (selectedMask == "Gama de cores") {
-                    Text("Matiz-alvo da seleção", color = Color.White, fontSize = 10.sp)
-                    AdjustmentRow("Matiz", colorRangeHue, 0f..360f, { colorRangeHue = it }, "%.0f°")
-                } else if (selectedMask == "Intervalo de profundidade") {
-                    Text("Requer uma foto com mapa de profundidade. Sem esses dados, a máscara não será inventada.", color = Color(0xFFFBBF24), fontSize = 10.sp)
-                } else {
-                    Text("A seleção é calculada automaticamente. Assunto e fundo usam segmentação de pessoa; céu é estimado por cor e posição.", color = Color.White, fontSize = 10.sp)
-                }
-                Text("AJUSTES APLICADOS SOMENTE NA MÁSCARA", color = Color(0xFFB7F36B), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                AdjustmentRow("Exposição", localMaskExposure, -2f..2f, { localMaskExposure = it }, "%.1f")
-                AdjustmentRow("Saturação", localMaskSaturation, 0f..2f, { localMaskSaturation = it }, "%.2f")
-                AdjustmentRow("Contraste", localMaskContrast, 0f..2f, { localMaskContrast = it }, "%.2f")
-                AdjustmentRow("Temperatura", localMaskTemperature, -100f..100f, { localMaskTemperature = it }, "%.0f")
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    TextButton(onClick = { clearCurrentMask(); maskedPreviewBitmap = null }) { Text("Limpar máscara", color = Color(0xFFB7F36B)) }
-                    TextButton(onClick = { localMaskExposure = 0f; localMaskSaturation = 1f; localMaskContrast = 1f; localMaskTemperature = 0f; brushSize = 0.045f }) {
-                        Text("Redefinir ajustes", color = Color(0xFFB7F36B))
+                if (maskCreated) {
+                    Text(maskStatus, color = Color(0xFFB7F36B), fontSize = 10.sp)
+                    if (selectedMask == "Pincel") {
+                        Text("Pincele diretamente sobre a foto para definir a área.", color = Color.White, fontSize = 11.sp)
+                        AdjustmentRow("Tamanho", brushSize, 0.01f..0.12f, { brushSize = it }, "%.2f")
+                    } else if (selectedMask == "Degradê linear" || selectedMask == "Degradê radial") {
+                        Text("Arraste na foto para posicionar e dimensionar o degradê.", color = Color.White, fontSize = 11.sp)
+                    } else if (selectedMask == "Gama de cores" || selectedMask == "Intervalo de cores") {
+                        Text("Ajuste o matiz para definir a faixa de cores que será selecionada.", color = Color.White, fontSize = 10.sp)
+                        AdjustmentRow("Matiz", colorRangeHue, 0f..360f, { colorRangeHue = it }, "%.0f°")
+                    } else {
+                        Text("A seleção é calculada automaticamente. Assunto e fundo usam segmentação de pessoa; céu é estimado por cor e posição.", color = Color.White, fontSize = 10.sp)
                     }
+                    Text("AJUSTES APLICADOS SOMENTE NA MÁSCARA", color = Color(0xFFB7F36B), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    AdjustmentRow("Exposição", localMaskExposure, -2f..2f, { localMaskExposure = it }, "%.1f")
+                    AdjustmentRow("Saturação", localMaskSaturation, 0f..2f, { localMaskSaturation = it }, "%.2f")
+                    AdjustmentRow("Contraste", localMaskContrast, 0f..2f, { localMaskContrast = it }, "%.2f")
+                    AdjustmentRow("Temperatura", localMaskTemperature, -100f..100f, { localMaskTemperature = it }, "%.0f")
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        TextButton(onClick = { clearCurrentMask(); maskedPreviewBitmap = null }) { Text("Limpar máscara", color = Color(0xFFB7F36B)) }
+                        TextButton(onClick = { localMaskExposure = 0f; localMaskSaturation = 1f; localMaskContrast = 1f; localMaskTemperature = 0f; brushSize = 0.045f }) {
+                            Text("Redefinir ajustes", color = Color(0xFFB7F36B))
+                        }
+                    }
+                    Text(if (selectedKind == "Foto selecionada") "Máscara ativa: $selectedMask" else "Abra uma foto para usar as máscaras.", color = Color(0xFF858A94), fontSize = 10.sp)
                 }
-                Text(if (selectedKind == "Foto selecionada") "Máscara ativa: $selectedMask" else "Abra uma foto para usar as máscaras.", color = Color(0xFF858A94), fontSize = 10.sp)
+                maskTutorialOption?.let { option ->
+                    val description = when (option) {
+                        "Selecionar assunto" -> "Identifica a pessoa ou o objeto principal da foto e cria uma seleção ao redor dele."
+                        "Selecionar céu" -> "Seleciona a região do céu para permitir ajustes independentes no azul, nas nuvens e na luminosidade."
+                        "Selecionar fundo" -> "Separa a pessoa do cenário e seleciona o fundo para edição independente."
+                        "Pincel" -> "Pinte diretamente sobre a foto para adicionar ou definir manualmente a área da máscara."
+                        "Degradê linear" -> "Arraste sobre a imagem para criar uma transição gradual em linha reta."
+                        "Degradê radial" -> "Crie uma área circular ou oval com transição suave para destacar uma região."
+                        "Gama de cores" -> "Escolha uma faixa de matiz para selecionar áreas que tenham cores semelhantes."
+                        else -> "Defina uma faixa de cores pelo matiz para selecionar regiões semelhantes na imagem."
+                    }
+                    val glyph = maskGroups.flatten().first { it.first == option }.second
+                    AlertDialog(
+                        onDismissRequest = { maskTutorialOption = null },
+                        title = { Text("Criar máscara") },
+                        text = {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Box(
+                                    Modifier.fillMaxWidth().height(132.dp).background(Color(0xFF20252D), RoundedCornerShape(12.dp)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(glyph, color = Color(0xFFB7F36B), fontSize = 64.sp)
+                                }
+                                Text(option, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                Text(description, color = Color(0xFFB8BEC8), fontSize = 12.sp)
+                                Text("Depois de criar, você poderá ajustar a máscara diretamente na foto.", color = Color(0xFF9298A2), fontSize = 10.sp)
+                            }
+                        },
+                        confirmButton = {
+                            Button(onClick = {
+                                selectedMask = option
+                                clearCurrentMask()
+                                maskedPreviewBitmap = null
+                                maskCreated = true
+                                maskMenuExpanded = false
+                                maskTutorialOption = null
+                            }, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB7F36B), contentColor = Color(0xFF101114))) {
+                                Text("Criar")
+                            }
+                        },
+                        dismissButton = { TextButton(onClick = { maskTutorialOption = null }) { Text("Voltar") } }
+                    )
+                }
             }
             AccordionSection("FERRAMENTAS DE IA", "Segmentação real de pessoas e efeitos inteligentes", aiExpanded, { aiExpanded = !aiExpanded }) {
                 AiEffectsStudio(
