@@ -48,6 +48,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -136,6 +137,14 @@ private fun PhotoLabHome() {
     var cropWidth by rememberSaveable { mutableStateOf("1080") }
     var cropHeight by rememberSaveable { mutableStateOf("1080") }
     var mobileMenuExpanded by remember { mutableStateOf(false) }
+    var exportDialogOpen by remember { mutableStateOf(false) }
+    var shareDialogOpen by remember { mutableStateOf(false) }
+    var formatMenuExpanded by remember { mutableStateOf(false) }
+    var dimensionMenuExpanded by remember { mutableStateOf(false) }
+    var exportFormat by rememberSaveable { mutableStateOf("JPG") }
+    var exportDimension by rememberSaveable { mutableStateOf("Maior disponível") }
+    var customExportWidth by rememberSaveable { mutableStateOf("2048") }
+    var customExportHeight by rememberSaveable { mutableStateOf("2048") }
     var tabletLayout by remember { mutableStateOf(false) }
     var flipHorizontal by rememberSaveable { mutableStateOf(false) }
     var flipVertical by rememberSaveable { mutableStateOf(false) }
@@ -483,42 +492,6 @@ private fun PhotoLabHome() {
                         }
                     }
     
-                } else {
-                    Box(Modifier.align(Alignment.TopEnd)) {
-                        TextButton(onClick = { mobileMenuExpanded = true },
-                            modifier = Modifier.background(Color(0xCC101114), RoundedCornerShape(10.dp))) {
-                            Text("⋮", color = Color.White, fontSize = 24.sp)
-                        }
-                        DropdownMenu(expanded = mobileMenuExpanded, onDismissRequest = { mobileMenuExpanded = false }) {
-                            DropdownMenuItem(text = { Text("Exportar JPEG") }, onClick = {
-                                mobileMenuExpanded = false
-                                val source = aiProcessedBitmap ?: maskedPreviewBitmap ?: detailPreviewBitmap ?: mixPreviewBitmap ?: lutPreviewBitmap ?: previewBitmap
-                                if (source == null || selectedKind != "Foto selecionada") {
-                                    exportStatus = "Selecione uma foto antes de exportar."
-                                } else {
-                                    val adjusted = Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888)
-                                    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                                        colorFilter = ColorMatrixColorFilter(buildAdjustmentMatrix(exposure, contrast, saturation, temperature, tint, vibrance, curveMaster, curveRed, curveGreen, curveBlue, shadows, blacks, whites, highlights).values)
-                                    }
-                                    android.graphics.Canvas(adjusted).drawBitmap(source, 0f, 0f, paint)
-                                    exportBitmap = cropBitmapToAspect(adjusted, cropAspect)
-                                    photoExporter.launch("AG-PhotoLab-${System.currentTimeMillis()}.jpg")
-                                }
-                            })
-                            DropdownMenuItem(text = { Text("Voltar edição") }, onClick = {
-                                mobileMenuExpanded = false
-                                exportStatus = "Desfazer: histórico de edição será disponibilizado para os ajustes nesta etapa."
-                            })
-                            DropdownMenuItem(text = { Text("Avançar edição") }, onClick = {
-                                mobileMenuExpanded = false
-                                exportStatus = "Refazer: histórico de edição será disponibilizado para os ajustes nesta etapa."
-                            })
-                            DropdownMenuItem(text = { Text("Exportar DNG / RAW") }, onClick = {
-                                mobileMenuExpanded = false
-                                exportStatus = "DNG/RAW exige dados RAW originais da câmera; não é possível converter JPEG em RAW verdadeiro."
-                            })
-                        }
-                    }
                 }
                 if (selectedKind == "Vídeo selecionado") {
                     Text("VÍDEO • MINIATURA", modifier = Modifier.align(Alignment.BottomStart)
@@ -539,26 +512,7 @@ private fun PhotoLabHome() {
     fun mediaPanel(modifier: Modifier = Modifier) {
         Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(selectedKind, color = Color(0xFFB7F36B), fontSize = 12.sp)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = {
-                    val source = aiProcessedBitmap ?: maskedPreviewBitmap ?: detailPreviewBitmap ?: mixPreviewBitmap ?: lutPreviewBitmap ?: previewBitmap
-                    if (source == null || selectedKind != "Foto selecionada") {
-                        exportStatus = "Selecione uma foto antes de exportar."
-                    } else {
-                        val output = Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888)
-                        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                            colorFilter = ColorMatrixColorFilter(buildAdjustmentMatrix(exposure, contrast, saturation, temperature, tint, vibrance, curveMaster, curveRed, curveGreen, curveBlue, shadows, blacks, whites, highlights).values)
-                        }
-                        android.graphics.Canvas(output).drawBitmap(source, 0f, 0f, paint)
-                        exportBitmap = output
-                        photoExporter.launch("AG-PhotoLab-${System.currentTimeMillis()}.jpg")
-                    }
-                }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB7F36B), contentColor = Color(0xFF101114))) { Text("Exportar JPEG") }
-                Button(onClick = { exportStatus = "DNG/RAW só pode ser exportado quando há dados RAW originais da câmera. Uma foto JPEG editada não pode ser convertida em RAW verdadeiro." }, modifier = Modifier.weight(1f), enabled = false) { Text("DNG / RAW") }
-            }
-            Text(exportStatus, color = Color(0xFF858A94), fontSize = 10.sp)
             Text("Zoom: use dois dedos para aproximar ou afastar. Ampliação máxima de 5×.", color = Color(0xFF858A94), fontSize = 10.sp)
-            TextButton(onClick = { previewScale = 1f; previewOffsetX = 0f; previewOffsetY = 0f }) { Text("Redefinir zoom", color = Color(0xFFB7F36B)) }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 Button(onClick = { imagePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                     modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB7F36B), contentColor = Color(0xFF101114))) { Text("Abrir foto") }
@@ -924,8 +878,132 @@ private fun PhotoLabHome() {
                         Text("AG PHOTOLAB", color = Color(0xFFB7F36B), fontSize = 13.sp, fontWeight = FontWeight.Bold)
                         Text("Estúdio de imagem", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                     }
-                    TextButton(onClick = { showReferenceLut = true }) { Text("LUT IA", color = Color(0xFFB7F36B), fontWeight = FontWeight.Bold) }
-                    Text("0.7.0", color = Color(0xFF858A94), fontSize = 12.sp)
+                    Column(horizontalAlignment = Alignment.End) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(onClick = { showReferenceLut = true }) { Text("LUT IA", color = Color(0xFFB7F36B), fontWeight = FontWeight.Bold) }
+                            Text("0.7.0", color = Color(0xFF858A94), fontSize = 12.sp)
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box {
+                                TextButton(onClick = { mobileMenuExpanded = true }, modifier = Modifier.size(36.dp)) { Text("⋮", color = Color.White, fontSize = 23.sp) }
+                                DropdownMenu(expanded = mobileMenuExpanded, onDismissRequest = { mobileMenuExpanded = false }) {
+                                    DropdownMenuItem(text = { Text("Salvar cópia no dispositivo") }, onClick = { mobileMenuExpanded = false; exportDialogOpen = true })
+                                    DropdownMenuItem(text = { Text("Criar predefinição") }, onClick = {
+                                        mobileMenuExpanded = false
+                                        lutSaver.launch("AG-PhotoLab-Predefinicao-${System.currentTimeMillis()}.cube")
+                                    })
+                                    DropdownMenuItem(text = { Text("Copiar configurações") }, onClick = {
+                                        mobileMenuExpanded = false
+                                        val value = "Exposição=$exposure; Contraste=$contrast; Saturação=$saturation; Temperatura=$temperature; Matiz=$tint; Vibração=$vibrance"
+                                        val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Configurações AG-PhotoLab", value))
+                                        exportStatus = "Configurações copiadas."
+                                    })
+                                }
+                            }
+                            TextButton(onClick = { exportDialogOpen = true }, modifier = Modifier.size(36.dp)) { Text("⇩", color = Color.White, fontSize = 20.sp) }
+                            TextButton(onClick = { shareDialogOpen = true }, modifier = Modifier.size(36.dp)) { Text("↗", color = Color.White, fontSize = 21.sp) }
+                        }
+                    }
+                }
+                if (exportDialogOpen) {
+                    AlertDialog(
+                        onDismissRequest = { exportDialogOpen = false },
+                        title = { Text("Exportar como") },
+                        text = {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("Configuração", color = Color(0xFFB7F36B), fontWeight = FontWeight.Bold)
+                                Box {
+                                    TextButton(onClick = { formatMenuExpanded = true }) { Text("Tipo de arquivo: $exportFormat  ▾") }
+                                    DropdownMenu(expanded = formatMenuExpanded, onDismissRequest = { formatMenuExpanded = false }) {
+                                        listOf("JPG", "AVIF", "DNG", "Original").forEach { option ->
+                                            DropdownMenuItem(text = { Text(option) }, onClick = { exportFormat = option; formatMenuExpanded = false })
+                                        }
+                                    }
+                                }
+                                Text("Dimensões", color = Color(0xFFB7F36B), fontWeight = FontWeight.Bold)
+                                Box {
+                                    TextButton(onClick = { dimensionMenuExpanded = true }) { Text("$exportDimension  ▾") }
+                                    DropdownMenu(expanded = dimensionMenuExpanded, onDismissRequest = { dimensionMenuExpanded = false }) {
+                                        listOf("Maior disponível", "Pequeno • 2048 px", "Personalizar").forEach { option ->
+                                            DropdownMenuItem(text = { Text(option) }, onClick = { exportDimension = option; dimensionMenuExpanded = false })
+                                        }
+                                    }
+                                }
+                                if (exportDimension == "Personalizar") {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        androidx.compose.material3.OutlinedTextField(value = customExportWidth, onValueChange = { customExportWidth = it.filter { c -> c.isDigit() } }, label = { Text("Largura") }, modifier = Modifier.weight(1f), singleLine = true)
+                                        androidx.compose.material3.OutlinedTextField(value = customExportHeight, onValueChange = { customExportHeight = it.filter { c -> c.isDigit() } }, label = { Text("Altura") }, modifier = Modifier.weight(1f), singleLine = true)
+                                    }
+                                }
+                                if (exportFormat == "DNG") Text("DNG requer dados RAW originais da câmera.", color = Color(0xFFFFC36B), fontSize = 11.sp)
+                            }
+                        },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                exportDialogOpen = false
+                                val source = aiProcessedBitmap ?: maskedPreviewBitmap ?: detailPreviewBitmap ?: mixPreviewBitmap ?: lutPreviewBitmap ?: previewBitmap
+                                if (source == null || selectedKind != "Foto selecionada") exportStatus = "Selecione uma foto antes de exportar."
+                                else if (exportFormat == "DNG") exportStatus = "Não é possível gerar DNG verdadeiro a partir desta imagem."
+                                else if (exportFormat == "AVIF") exportStatus = "Exportação AVIF ainda precisa ser implementada."
+                                else if (exportFormat == "Original") {
+                                    val uri = selectedUri
+                                    if (uri != null) runCatching {
+                                        val intent = Intent(Intent.ACTION_VIEW).apply { setDataAndType(uri, context.contentResolver.getType(uri) ?: "image/*"); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+                                        context.startActivity(intent)
+                                    }.onFailure { exportStatus = "Não foi possível abrir o original." }
+                                } else {
+                                    val width = when (exportDimension) {
+                                        "Pequeno • 2048 px" -> 2048
+                                        "Personalizar" -> customExportWidth.toIntOrNull() ?: 0
+                                        else -> source.width
+                                    }
+                                    val height = when (exportDimension) {
+                                        "Pequeno • 2048 px" -> (source.height * (2048f / source.width)).toInt().coerceAtLeast(1)
+                                        "Personalizar" -> customExportHeight.toIntOrNull() ?: 0
+                                        else -> source.height
+                                    }
+                                    if (width <= 0 || height <= 0 || width > 12000 || height > 12000) exportStatus = "Informe dimensões válidas (máximo 12000 px)."
+                                    else {
+                                        val adjusted = Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888)
+                                        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { colorFilter = ColorMatrixColorFilter(buildAdjustmentMatrix(exposure, contrast, saturation, temperature, tint, vibrance, curveMaster, curveRed, curveGreen, curveBlue, shadows, blacks, whites, highlights).values) }
+                                        android.graphics.Canvas(adjusted).drawBitmap(source, 0f, 0f, paint)
+                                        exportBitmap = Bitmap.createScaledBitmap(cropBitmapToAspect(adjusted, cropAspect), width, height, true)
+                                        photoExporter.launch("AG-PhotoLab-${System.currentTimeMillis()}.jpg")
+                                    }
+                                }
+                            }) { Text("Exportar") }
+                        },
+                        dismissButton = { TextButton(onClick = { exportDialogOpen = false }) { Text("Cancelar") } }
+                    )
+                }
+                if (shareDialogOpen) {
+                    AlertDialog(
+                        onDismissRequest = { shareDialogOpen = false },
+                        title = { Text("Compartilhar") },
+                        text = {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                (aiProcessedBitmap ?: maskedPreviewBitmap ?: detailPreviewBitmap ?: mixPreviewBitmap ?: lutPreviewBitmap ?: previewBitmap)?.let {
+                                    Image(it.asImageBitmap(), contentDescription = "Foto selecionada", modifier = Modifier.fillMaxWidth().height(140.dp), contentScale = ContentScale.Fit)
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    TextButton(onClick = { shareDialogOpen = false; exportDialogOpen = true }) { Text("Instagram") }
+                                    TextButton(onClick = { shareDialogOpen = false; exportDialogOpen = true }) { Text("WhatsApp") }
+                                }
+                                TextButton(onClick = {
+                                    shareDialogOpen = false
+                                    val uri = selectedUri
+                                    if (uri != null) runCatching {
+                                        val intent = Intent(Intent.ACTION_SEND).apply { type = context.contentResolver.getType(uri) ?: "image/*"; putExtra(Intent.EXTRA_STREAM, uri); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+                                        context.startActivity(Intent.createChooser(intent, "Compartilhar foto"))
+                                    }.onFailure { exportStatus = "Não foi possível compartilhar." }
+                                    else exportStatus = "Selecione uma foto antes de compartilhar."
+                                }) { Text("Compartilhar") }
+                                TextButton(onClick = { shareDialogOpen = false; exportDialogOpen = true }) { Text("Exportar como") }
+                            }
+                        },
+                        confirmButton = { TextButton(onClick = { shareDialogOpen = false }) { Text("Fechar") } }
+                    )
                 }
                 if (tablet) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
