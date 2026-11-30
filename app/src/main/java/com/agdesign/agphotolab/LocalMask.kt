@@ -88,15 +88,29 @@ fun applyLocalMask(
     selectionWidth: Int = 0,
     selectionHeight: Int = 0,
     localContrast: Float = 1f,
-    localTemperature: Float = 0f
+    localTemperature: Float = 0f,
+    localTint: Float = 0f,
+    localHue: Float = 0f,
+    localHighlights: Float = 0f,
+    localShadows: Float = 0f,
+    localWhites: Float = 0f,
+    localBlacks: Float = 0f,
+    localTexture: Float = 0f,
+    localClarity: Float = 0f,
+    localDehaze: Float = 0f,
+    localSharpening: Float = 0f,
+    localNoise: Float = 0f,
+    localMoire: Float = 0f,
+    localFringe: Float = 0f
 ): Bitmap {
     val manualMask = type in listOf("Pincel", "Linear", "Radial")
     if (manualMask && ((type == "Pincel" && points.isEmpty()) || (type != "Pincel" && (start == null || end == null)))) return source
     if (!manualMask && selectionMask == null) return source
     val w = source.width
     val h = source.height
-    val pixels = IntArray(w * h)
-    source.getPixels(pixels, 0, w, 0, 0, w, h)
+    val input = IntArray(w * h)
+    source.getPixels(input, 0, w, 0, 0, w, h)
+    val pixels = input.copyOf()
     val exposure = Math.pow(2.0, localExposure.toDouble()).toFloat()
     val radius = brushRadius.coerceIn(0.005f, 0.15f)
     val a = start ?: Offset.Zero
@@ -106,6 +120,14 @@ fun applyLocalMask(
     val len2 = max(0.000001f, dx * dx + dy * dy)
     val rx = max(0.01f, kotlin.math.abs(dx))
     val ry = max(0.01f, kotlin.math.abs(dy))
+    val sharp = localSharpening.coerceIn(0f, 100f) / 100f
+    val denoise = localNoise.coerceIn(0f, 100f) / 100f
+    val texture = localTexture.coerceIn(-100f, 100f) / 100f
+    val clarity = localClarity.coerceIn(-100f, 100f) / 100f
+    val dehaze = localDehaze.coerceIn(-100f, 100f) / 100f
+    val moire = localMoire.coerceIn(0f, 100f) / 100f
+    val fringe = localFringe.coerceIn(0f, 100f) / 100f
+    val hsv = FloatArray(3)
     for (y in 0 until h) {
         val ny = y.toFloat() / max(1, h - 1)
         for (x in 0 until w) {
@@ -133,21 +155,60 @@ fun applyLocalMask(
             }
             if (mask > 0f) {
                 val i = y * w + x
-                val c = pixels[i]
-                val oldR = (c shr 16) and 255
-                val oldG = (c shr 8) and 255
-                val oldB = c and 255
+                val c = input[i]
+                val oldR = ((c shr 16) and 255).toFloat()
+                val oldG = ((c shr 8) and 255).toFloat()
+                val oldB = (c and 255).toFloat()
                 val gray = 0.213f * oldR + 0.715f * oldG + 0.072f * oldB
-                val sat = 1f + (localSaturation - 1f) * mask
+                var blurR = 0f; var blurG = 0f; var blurB = 0f; var count = 0
+                for (oy in -1..1) for (ox in -1..1) {
+                    val p = input[(y + oy).coerceIn(0, h - 1) * w + (x + ox).coerceIn(0, w - 1)]
+                    blurR += ((p shr 16) and 255); blurG += ((p shr 8) and 255); blurB += (p and 255); count++
+                }
+                blurR /= count; blurG /= count; blurB /= count
+                val edge = (oldR - blurR) * 0.213f + (oldG - blurG) * 0.715f + (oldB - blurB) * 0.072f
+                val detailGain = 1f + (sharp * 1.35f + texture * 0.45f + clarity * 0.55f) * mask
+                val denoiseBlend = (denoise * 0.72f + moire * 0.28f) * mask
+                var r = oldR + (oldR - blurR) * (detailGain - 1f)
+                var g = oldG + (oldG - blurG) * (detailGain - 1f)
+                var bl = oldB + (oldB - blurB) * (detailGain - 1f)
+                r = r * (1f - denoiseBlend) + blurR * denoiseBlend
+                g = g * (1f - denoiseBlend) + blurG * denoiseBlend
+                bl = bl * (1f - denoiseBlend) + blurB * denoiseBlend
+                val lum = (0.213f * r + 0.715f * g + 0.072f * bl) / 255f
+                val shadowWeight = ((0.55f - lum) / 0.55f).coerceIn(0f, 1f)
+                val highlightWeight = ((lum - 0.45f) / 0.55f).coerceIn(0f, 1f)
+                val whiteWeight = ((lum - 0.72f) / 0.28f).coerceIn(0f, 1f)
+                val blackWeight = ((0.28f - lum) / 0.28f).coerceIn(0f, 1f)
                 val gain = 1f + (exposure - 1f) * mask
                 val contrast = 1f + (localContrast.coerceIn(0f, 2f) - 1f) * mask
-                val red = (gray + (oldR - gray) * sat) * gain
-                val green = (gray + (oldG - gray) * sat) * gain
-                val blue = (gray + (oldB - gray) * sat) * gain
-                val nr = ((red - 127.5f) * contrast + 127.5f + localTemperature * 0.35f * mask).toInt().coerceIn(0,255)
-                val ng = ((green - 127.5f) * contrast + 127.5f).toInt().coerceIn(0,255)
-                val nb = ((blue - 127.5f) * contrast + 127.5f - localTemperature * 0.35f * mask).toInt().coerceIn(0,255)
-                pixels[i] = (c and -0x1000000) or (nr shl 16) or (ng shl 8) or nb
+                val tonalOffset = (localShadows * shadowWeight * 0.42f +
+                    localHighlights * highlightWeight * 0.38f +
+                    localWhites * whiteWeight * 0.30f +
+                    localBlacks * blackWeight * 0.30f) * mask
+                val sat = 1f + (localSaturation - 1f) * mask
+                r = ((gray + (r - gray) * sat) * gain - 127.5f) * contrast + 127.5f + tonalOffset + (localTemperature * 0.35f + localTint * 0.18f) * mask
+                g = ((gray + (g - gray) * sat) * gain - 127.5f) * contrast + 127.5f + tonalOffset - localTint * 0.12f * mask
+                bl = ((gray + (bl - gray) * sat) * gain - 127.5f) * contrast + 127.5f + tonalOffset - (localTemperature * 0.35f + localTint * 0.18f) * mask
+                val dehazeFactor = 1f + dehaze * 0.55f * mask
+                r = (r - 127.5f) * dehazeFactor + 127.5f
+                g = (g - 127.5f) * dehazeFactor + 127.5f
+                bl = (bl - 127.5f) * dehazeFactor + 127.5f
+                if (localHue != 0f || fringe > 0f) {
+                    val tempColor = AndroidColor.rgb(r.toInt().coerceIn(0,255), g.toInt().coerceIn(0,255), bl.toInt().coerceIn(0,255))
+                    AndroidColor.colorToHSV(tempColor, hsv)
+                    hsv[0] = (hsv[0] + localHue * mask + 360f) % 360f
+                    if (fringe > 0f) hsv[1] *= 1f - fringe * mask * 0.28f
+                    val shifted = AndroidColor.colorToHSV(tempColor, FloatArray(3))
+                    val converted = AndroidColor.HSVToColor(hsv)
+                    r = AndroidColor.red(converted).toFloat()
+                    g = AndroidColor.green(converted).toFloat()
+                    bl = AndroidColor.blue(converted).toFloat()
+                }
+                pixels[i] = (c and -0x1000000) or
+                    (r.toInt().coerceIn(0,255) shl 16) or
+                    (g.toInt().coerceIn(0,255) shl 8) or
+                    bl.toInt().coerceIn(0,255)
             }
         }
     }
