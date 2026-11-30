@@ -67,34 +67,62 @@ internal val lutPresets = listOf(
 )
 
 @Composable
-internal fun LutLibraryPanel(source: Bitmap?, selectedName: String, onSelect: (LutPreset) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+internal fun LutLibraryPanel(
+    source: Bitmap?,
+    selectedName: String,
+    savedPresets: List<LutPreset>,
+    onSelect: (LutPreset) -> Unit
+) {
+    var expandedCategory by rememberSaveable { mutableStateOf("PREDEFINIÇÕES") }
+    val categories = listOf("CINEMATOGRÁFICO", "RETRATO", "COMIDA", "PAISAGEM", "PRETO E BRANCO", "VINTAGE", "NOITE")
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
         Text("BIBLIOTECA DE LUTs", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-        Text("Prévia aplicada à sua foto • escolha uma categoria", color = Color(0xFF9298A2), fontSize = 10.sp)
-        lutPresets.groupBy { it.category }.forEach { (category, presets) ->
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(category, color = Color(0xFFB7F36B), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    presets.forEach { preset ->
-                        val active = selectedName == preset.name
-                        Column(
-                            Modifier.size(width = 104.dp, height = 94.dp).clip(RoundedCornerShape(10.dp))
-                                .background(if (active) Color(0xFF303A28) else Color(0xFF252830))
-                                .clickable { onSelect(preset) }.padding(5.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Box(Modifier.fillMaxWidth().height(58.dp).clip(RoundedCornerShape(7.dp)).background(Color(0xFF414752)), contentAlignment = Alignment.Center) {
-                                if (source != null) {
-                                    Image(source.asImageBitmap(), "Prévia do LUT " + preset.name,
-                                        Modifier.fillMaxWidth().height(58.dp), contentScale = ContentScale.Crop,
-                                        colorFilter = ColorFilter.colorMatrix(lutPreviewMatrix(preset)))
-                                } else {
-                                    Box(Modifier.fillMaxWidth().height(58.dp).background(lutSwatch(preset)))
-                                    Text("FOTO", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+        Text("Abra uma categoria para visualizar e aplicar seus looks.", color = Color(0xFF9298A2), fontSize = 10.sp)
+        (listOf("PREDEFINIÇÕES") + categories).forEach { category ->
+            val expanded = expandedCategory == category
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                    .background(Color(0xFF252830)).padding(horizontal = 10.dp, vertical = 3.dp)
+            ) {
+                TextButton(onClick = { expandedCategory = if (expanded) "" else category }, modifier = Modifier.fillMaxWidth()) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.weight(1f)) {
+                            Text(if (category == "PREDEFINIÇÕES") "Predefinições" else category, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text(if (category == "PREDEFINIÇÕES") "${savedPresets.size} salvas" else "${lutPresets.count { it.category == category }} LUTs", color = Color(0xFF9298A2), fontSize = 9.sp)
+                        }
+                        Text(if (expanded) "⌄" else "›", color = Color(0xFFB7F36B), fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+                if (expanded) {
+                    val items = if (category == "PREDEFINIÇÕES") savedPresets else lutPresets.filter { it.category == category }
+                    if (items.isEmpty()) {
+                        Text("Nenhuma predefinição salva ainda. Edite uma foto e use ⋮ > Criar predefinição.", color = Color(0xFF9298A2), fontSize = 10.sp,
+                            modifier = Modifier.padding(start = 8.dp, end = 8.dp, bottom = 10.dp))
+                    } else {
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items.forEach { preset ->
+                                val active = selectedName == preset.name
+                                Column(
+                                    Modifier.size(width = 104.dp, height = 94.dp).clip(RoundedCornerShape(10.dp))
+                                        .background(if (active) Color(0xFF303A28) else Color(0xFF1B1E24))
+                                        .clickable { onSelect(preset) }.padding(5.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Box(Modifier.fillMaxWidth().height(58.dp).clip(RoundedCornerShape(7.dp)).background(Color(0xFF414752)), contentAlignment = Alignment.Center) {
+                                        if (source != null) {
+                                            Image(source.asImageBitmap(), "Prévia do LUT " + preset.name,
+                                                Modifier.fillMaxWidth().height(58.dp), contentScale = ContentScale.Crop,
+                                                colorFilter = ColorFilter.colorMatrix(lutPreviewMatrix(preset)))
+                                        } else {
+                                            Box(Modifier.fillMaxWidth().height(58.dp).background(lutSwatch(preset)))
+                                            Text("FOTO", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
+                                    Text(preset.name, color = if (active) Color(0xFFB7F36B) else Color.White,
+                                        fontSize = 10.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
                                 }
                             }
-                            Text(preset.name, color = if (active) Color(0xFFB7F36B) else Color.White,
-                                fontSize = 10.sp, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium, maxLines = 1)
                         }
                     }
                 }
