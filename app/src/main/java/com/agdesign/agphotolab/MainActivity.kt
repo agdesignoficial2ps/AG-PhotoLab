@@ -883,6 +883,22 @@ private fun PhotoLabHome() {
                         }
                     }
                 }
+                val maskTabs = listOf("Luz" to "☼", "Cor" to "◉", "Efeito" to "✧", "Detalhes" to "◇", "Ótica" to "◎")
+                Text("AJUSTES DA MÁSCARA", color = Color(0xFFB7F36B), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text(if (maskReady) "Selecione uma categoria para abrir seus controles." else "As categorias ficam disponíveis após a seleção da área.", color = Color(0xFF858A94), fontSize = 10.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    maskTabs.forEach { (tab, glyph) ->
+                        Column(
+                            Modifier.weight(1f).background(if (activeMaskTab == tab && maskReady) Color(0xFF343B2D) else Color(0xFF20242B), RoundedCornerShape(8.dp))
+                                .clickable(enabled = maskReady) { if (maskReady) activeMaskTab = tab }.padding(vertical = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Text(glyph, color = if (!maskReady) Color(0xFF555B65) else if (activeMaskTab == tab) Color(0xFFB7F36B) else Color(0xFFB8BEC8), fontSize = 19.sp)
+                            Text(tab, color = if (!maskReady) Color(0xFF666C76) else if (activeMaskTab == tab) Color(0xFFB7F36B) else Color.White, fontSize = 9.sp, fontWeight = if (activeMaskTab == tab) FontWeight.Bold else FontWeight.Normal)
+                        }
+                    }
+                }
                 if (maskCreated) {
                     Text(maskStatus, color = if (maskReady) Color(0xFFB7F36B) else Color(0xFFFFC46B), fontSize = 10.sp)
                     if (selectedMask == "Pincel") {
@@ -895,24 +911,6 @@ private fun PhotoLabHome() {
                         AdjustmentRow("Matiz da seleção", colorRangeHue, 0f..360f, { colorRangeHue = it }, "%.0f°")
                     } else {
                         Text("A seleção é calculada automaticamente. Os ajustes abaixo afetam somente a área selecionada.", color = Color.White, fontSize = 10.sp)
-                    }
-                    Text("AJUSTES DA MÁSCARA", color = Color(0xFFB7F36B), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    Text(if (maskReady) "Selecione uma categoria para abrir seus controles." else "Aguardando a seleção da área na imagem...", color = Color(0xFF858A94), fontSize = 10.sp)
-                    val maskTabs = listOf("Luz" to "☼", "Cor" to "◉", "Efeito" to "✧", "Detalhes" to "◇", "Ótica" to "◎")
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        maskTabs.forEach { (tab, glyph) ->
-                            Column(
-                                Modifier.weight(1f).background(
-                                    if (activeMaskTab == tab) Color(0xFF343B2D) else Color(0xFF20242B),
-                                    RoundedCornerShape(8.dp)
-                                ).clickable(enabled = maskReady) { if (maskReady) activeMaskTab = tab }.padding(vertical = 8.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(3.dp)
-                            ) {
-                                Text(glyph, color = if (!maskReady) Color(0xFF555B65) else if (activeMaskTab == tab) Color(0xFFB7F36B) else Color(0xFFB8BEC8), fontSize = 19.sp)
-                                Text(tab, color = if (!maskReady) Color(0xFF666C76) else if (activeMaskTab == tab) Color(0xFFB7F36B) else Color.White, fontSize = 9.sp, fontWeight = if (activeMaskTab == tab) FontWeight.Bold else FontWeight.Normal)
-                            }
-                        }
                     }
                     if (maskReady && activeMaskTab.isNotBlank()) Column(
                         Modifier.fillMaxWidth().background(Color(0xFF20242B), RoundedCornerShape(10.dp)).padding(10.dp),
