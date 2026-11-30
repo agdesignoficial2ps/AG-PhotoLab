@@ -226,7 +226,7 @@ private fun PhotoLabHome() {
     var localMaskDehaze by rememberSaveable { mutableFloatStateOf(0f) }
     var localMaskSharpening by rememberSaveable { mutableFloatStateOf(0f) }
     var localMaskNoise by rememberSaveable { mutableFloatStateOf(0f) }
-    var localMaskMoiré by rememberSaveable { mutableFloatStateOf(0f) }
+    var localMaskMoire by rememberSaveable { mutableFloatStateOf(0f) }
     var localMaskFringe by rememberSaveable { mutableFloatStateOf(0f) }
     var activeMaskTab by rememberSaveable { mutableStateOf("Luz") }
     var maskedPreviewBitmap by remember { mutableStateOf<Bitmap?>(null) }
@@ -389,7 +389,7 @@ private fun PhotoLabHome() {
     var maskStatus by remember { mutableStateOf("Escolha uma máscara para começar.") }
     var colorRangeHue by rememberSaveable { mutableFloatStateOf(210f) }
     val currentMaskPoints = maskPoints.toList()
-    LaunchedEffect(detailPreviewBitmap, selectedMask, currentMaskPoints, maskStart, maskEnd, brushSize, localMaskExposure, localMaskSaturation, localMaskContrast, localMaskTemperature, localMaskTint, localMaskHue, localMaskHighlights, localMaskShadows, localMaskWhites, localMaskBlacks, localMaskTexture, localMaskClarity, localMaskDehaze, localMaskSharpening, localMaskNoise, localMaskMoiré, localMaskFringe, colorRangeHue) {
+    LaunchedEffect(detailPreviewBitmap, selectedMask, currentMaskPoints, maskStart, maskEnd, brushSize, localMaskExposure, localMaskSaturation, localMaskContrast, localMaskTemperature, localMaskTint, localMaskHue, localMaskHighlights, localMaskShadows, localMaskWhites, localMaskBlacks, localMaskTexture, localMaskClarity, localMaskDehaze, localMaskSharpening, localMaskNoise, localMaskMoire, localMaskFringe, colorRangeHue) {
         val source = detailPreviewBitmap ?: mixPreviewBitmap ?: lutPreviewBitmap ?: previewBitmap
         val manual = selectedMask in listOf("Pincel", "Degradê linear", "Degradê radial")
         maskedPreviewBitmap = if (source != null && (manual || selectedMask != "Intervalo de profundidade")) {
@@ -420,7 +420,7 @@ private fun PhotoLabHome() {
                             else -> "Máscara manual aplicada."
                         }
                         applyLocalMask(working, internalType, currentMaskPoints, maskStart, maskEnd, brushSize,
-                            localMaskExposure, localMaskSaturation, autoMask?.first, autoMask?.second?.first ?: 0, autoMask?.second?.second ?: 0, localMaskContrast, localMaskTemperature, localMaskTint, localMaskHue, localMaskHighlights, localMaskShadows, localMaskWhites, localMaskBlacks, localMaskTexture, localMaskClarity, localMaskDehaze, localMaskSharpening, localMaskNoise, localMaskMoiré, localMaskFringe)
+                            localMaskExposure, localMaskSaturation, autoMask?.first, autoMask?.second?.first ?: 0, autoMask?.second?.second ?: 0, localMaskContrast, localMaskTemperature, localMaskTint, localMaskHue, localMaskHighlights, localMaskShadows, localMaskWhites, localMaskBlacks, localMaskTexture, localMaskClarity, localMaskDehaze, localMaskSharpening, localMaskNoise, localMaskMoire, localMaskFringe)
                     }
                 }.getOrNull()
             }
@@ -907,7 +907,7 @@ private fun PhotoLabHome() {
                                 AdjustmentRow("Redução de ruído", localMaskNoise, 0f..100f, { localMaskNoise = it }, "%.0f")
                             }
                             "Ótica" -> {
-                                AdjustmentRow("Reduzir moiré", localMaskMoiré, 0f..100f, { localMaskMoiré = it }, "%.0f")
+                                AdjustmentRow("Reduzir moiré", localMaskMoire, 0f..100f, { localMaskMoire = it }, "%.0f")
                                 AdjustmentRow("Remover bordas", localMaskFringe, 0f..100f, { localMaskFringe = it }, "%.0f")
                             }
                         }
@@ -919,7 +919,7 @@ private fun PhotoLabHome() {
                             localMaskTemperature = 0f; localMaskTint = 0f; localMaskHue = 0f
                             localMaskHighlights = 0f; localMaskShadows = 0f; localMaskWhites = 0f; localMaskBlacks = 0f
                             localMaskTexture = 0f; localMaskClarity = 0f; localMaskDehaze = 0f
-                            localMaskSharpening = 0f; localMaskNoise = 0f; localMaskMoiré = 0f; localMaskFringe = 0f
+                            localMaskSharpening = 0f; localMaskNoise = 0f; localMaskMoire = 0f; localMaskFringe = 0f
                             brushSize = 0.045f
                         }) { Text("Redefinir ajustes", color = Color(0xFFB7F36B)) }
                     }
