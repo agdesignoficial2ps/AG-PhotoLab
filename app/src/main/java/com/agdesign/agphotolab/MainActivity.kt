@@ -392,7 +392,8 @@ private fun PhotoLabHome() {
                         "Intervalo de cores" -> "Gama de cores"
                         else -> selectedMask
                     }
-                    val autoMask = if (manual) null else createAutomaticSelectionMask(context, working, selectedMask, colorRangeHue)
+                    val selectionType = if (selectedMask == "Intervalo de cores") "Gama de cores" else selectedMask
+                    val autoMask = if (manual) null else createAutomaticSelectionMask(context, working, selectionType, colorRangeHue)
                     if (!manual && autoMask == null) {
                         maskStatus = "Esta máscara precisa de um mapa de profundidade que a foto não forneceu."
                         null
@@ -400,7 +401,7 @@ private fun PhotoLabHome() {
                         maskStatus = when (selectedMask) {
                             "Selecionar assunto", "Selecionar fundo" -> "Seleção de pessoa/fundo gerada pelo ML Kit."
                             "Selecionar céu" -> "Céu estimado por cor e posição; revise as bordas."
-                            "Gama de cores" -> "Faixa de cor selecionada. Ajuste o matiz para refinar."
+                            "Gama de cores", "Intervalo de cores" -> "Faixa de cor selecionada. Ajuste o matiz para refinar."
                             "Intervalo de luminosidade" -> "Sombras e realces selecionados."
                             else -> "Máscara manual aplicada."
                         }
@@ -813,7 +814,7 @@ private fun PhotoLabHome() {
                     }
                     if (maskMenuExpanded) {
                         maskGroups.forEachIndexed { groupIndex, group ->
-                            if (groupIndex > 0) androidx.compose.material3.HorizontalDivider(color = Color(0xFF414650), thickness = 1.dp)
+                            if (groupIndex > 0) androidx.compose.material3.Divider(color = Color(0xFF414650), thickness = 1.dp)
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 group.forEach { (option, glyph) ->
                                     TextButton(
