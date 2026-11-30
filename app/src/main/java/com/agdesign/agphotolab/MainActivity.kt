@@ -195,6 +195,18 @@ private fun PhotoLabHome() {
     var activeLut by remember { mutableStateOf<CubeLut?>(null) }
     var lutPreviewBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var lutStatus by remember { mutableStateOf("Nenhuma LUT externa carregada") }
+    val savedPresets = remember { mutableStateListOf<LutPreset>() }
+    var savePresetDialogOpen by remember { mutableStateOf(false) }
+    var newPresetName by rememberSaveable { mutableStateOf("") }
+    LaunchedEffect(Unit) {
+        val stored = context.getSharedPreferences("ag_photolab_presets", android.content.Context.MODE_PRIVATE).getStringSet("items", emptySet()).orEmpty()
+        stored.forEach { entry ->
+            val p = entry.split("|")
+            if (p.size == 6) runCatching {
+                savedPresets.add(LutPreset(p[0], "PREDEFINIÇÕES", p[1].toFloat(), p[2].toFloat(), p[3].toFloat(), p[4].toFloat(), p[5].toFloat()))
+            }
+        }
+    }
     val maskPoints = remember { mutableStateListOf<Offset>() }
     var maskStart by remember { mutableStateOf<Offset?>(null) }
     var maskEnd by remember { mutableStateOf<Offset?>(null) }
@@ -517,7 +529,7 @@ private fun PhotoLabHome() {
     @Composable
     fun looksPanel(modifier: Modifier = Modifier) {
         Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            LutLibraryPanel(source = previewBitmap, selectedName = selectedLook) { preset ->
+            LutLibraryPanel(source = previewBitmap, selectedName = selectedLook, savedPresets = savedPresets) { preset ->
                 applyLook(ColorLook(preset.name, preset.exposure, preset.contrast, preset.saturation, preset.temperature, preset.tint))
             }
         }
@@ -882,7 +894,8 @@ private fun PhotoLabHome() {
                                     DropdownMenuItem(text = { Text("Salvar cópia no dispositivo") }, onClick = { mobileMenuExpanded = false; exportDialogOpen = true })
                                     DropdownMenuItem(text = { Text("Criar predefinição") }, onClick = {
                                         mobileMenuExpanded = false
-                                        lutSaver.launch("AG-PhotoLab-Predefinicao-${System.currentTimeMillis()}.cube")
+                                        newPresetName = selectedLook.takeIf { it != "Original" && it != "Personalizado" }.orEmpty()
+                                        savePresetDialogOpen = true
                                     })
                                     DropdownMenuItem(text = { Text("Copiar configurações") }, onClick = {
                                         mobileMenuExpanded = false
@@ -897,6 +910,33 @@ private fun PhotoLabHome() {
                             TextButton(onClick = { shareDialogOpen = true }, modifier = Modifier.size(36.dp)) { Text("↗", color = Color.White, fontSize = 21.sp) }
                         }
                     }
+                }
+                if (savePresetDialogOpen) {
+                    AlertDialog(
+                        onDismissRequest = { savePresetDialogOpen = false },
+                        title = { Text("Salvar predefinição") },
+                        text = {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("Salve os ajustes atuais para reutilizar em outras fotos.", color = Color(0xFF9298A2), fontSize = 12.sp)
+                                androidx.compose.material3.OutlinedTextField(value = newPresetName, onValueChange = { newPresetName = it.take(32) }, label = { Text("Nome da predefinição") }, singleLine = true)
+                            }
+                        },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                val name = newPresetName.trim()
+                                if (name.isNotEmpty()) {
+                                    val preset = LutPreset(name, "PREDEFINIÇÕES", exposure, contrast, saturation, temperature, tint)
+                                    savedPresets.removeAll { it.name.equals(name, ignoreCase = true) }
+                                    savedPresets.add(0, preset)
+                                    val records = savedPresets.map { listOf(it.name.replace("|", " "), it.exposure, it.contrast, it.saturation, it.temperature, it.tint).joinToString("|") }.toSet()
+                                    context.getSharedPreferences("ag_photolab_presets", android.content.Context.MODE_PRIVATE).edit().putStringSet("items", records).apply()
+                                    lutStatus = "Predefinição '$name' salva nesta biblioteca."
+                                    savePresetDialogOpen = false
+                                }
+                            }) { Text("Salvar") }
+                        },
+                        dismissButton = { TextButton(onClick = { savePresetDialogOpen = false }) { Text("Cancelar") } }
+                    )
                 }
                 if (exportDialogOpen) {
                     AlertDialog(
