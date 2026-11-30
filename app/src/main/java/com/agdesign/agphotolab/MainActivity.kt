@@ -1265,6 +1265,7 @@ private fun PhotoLabHome() {
                                             ).forEach { (label, ratio) ->
                                                 TextButton(onClick = {
                                                      pendingCropAspect = ratio
+                                                     cropDimensionsConfirmed = false
                                                      when (label) {
                                                          "Original" -> { cropWidth = (previewBitmap?.width ?: 1080).toString(); cropHeight = (previewBitmap?.height ?: 1080).toString() }
                                                          "Instagram 1:1" -> { cropWidth = "1080"; cropHeight = "1080" }
