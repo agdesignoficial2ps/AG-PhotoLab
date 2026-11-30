@@ -166,7 +166,6 @@ fun applyLocalMask(
                     blurR += ((p shr 16) and 255); blurG += ((p shr 8) and 255); blurB += (p and 255); count++
                 }
                 blurR /= count; blurG /= count; blurB /= count
-                val edge = (oldR - blurR) * 0.213f + (oldG - blurG) * 0.715f + (oldB - blurB) * 0.072f
                 val detailGain = 1f + (sharp * 1.35f + texture * 0.45f + clarity * 0.55f) * mask
                 val denoiseBlend = (denoise * 0.72f + moire * 0.28f) * mask
                 var r = oldR + (oldR - blurR) * (detailGain - 1f)
@@ -199,7 +198,6 @@ fun applyLocalMask(
                     AndroidColor.colorToHSV(tempColor, hsv)
                     hsv[0] = (hsv[0] + localHue * mask + 360f) % 360f
                     if (fringe > 0f) hsv[1] *= 1f - fringe * mask * 0.28f
-                    val shifted = AndroidColor.colorToHSV(tempColor, FloatArray(3))
                     val converted = AndroidColor.HSVToColor(hsv)
                     r = AndroidColor.red(converted).toFloat()
                     g = AndroidColor.green(converted).toFloat()
