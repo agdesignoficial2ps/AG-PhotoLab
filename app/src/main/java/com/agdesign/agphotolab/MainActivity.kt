@@ -879,18 +879,33 @@ private fun PhotoLabHome() {
                     TextButton(onClick = { showReferenceLut = true }) { Text("LUT IA", color = Color(0xFFB7F36B), fontWeight = FontWeight.Bold) }
                     Text("0.7.0", color = Color(0xFF858A94), fontSize = 12.sp)
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                    listOf("Clássico", "Estúdio", "Personalizado").forEach { mode ->
-                        val active = layoutMode == mode
-                        TextButton(onClick = { layoutMode = mode }, modifier = Modifier.weight(1f)
-                            .background(if (active) Color(0xFFB7F36B) else Color(0xFF252830), RoundedCornerShape(10.dp))) {
-                            Text(mode, color = if (active) Color(0xFF101114) else Color.White, fontSize = 11.sp,
-                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium)
+                if (tablet) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                        listOf("Clássico", "Estúdio", "Personalizado").forEach { mode ->
+                            val active = layoutMode == mode
+                            TextButton(onClick = { layoutMode = mode }, modifier = Modifier.weight(1f)
+                                .background(if (active) Color(0xFFB7F36B) else Color(0xFF252830), RoundedCornerShape(10.dp))) {
+                                Text(mode, color = if (active) Color(0xFF101114) else Color.White, fontSize = 11.sp,
+                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium)
+                            }
                         }
                     }
                 }
 
-                if (layoutMode == "Estúdio" && tablet) {
+                if (!tablet) {
+                    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        previewPanel(
+                            Modifier.fillMaxWidth()
+                                .height((maxHeight * 0.38f).coerceIn(190.dp, 320.dp))
+                        )
+                        Column(
+                            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            toolsPanel()
+                        }
+                    }
+                } else if (layoutMode == "Estúdio" && tablet) {
                     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         previewPanel(Modifier.weight(1.35f).fillMaxHeight())
                         Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
