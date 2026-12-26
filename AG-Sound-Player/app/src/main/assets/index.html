@@ -46,7 +46,7 @@ const $=id=>document.getElementById(id);let tracks=[],current=-1,master=.85;
 const cinemaNames=["Impacto profundo","Explosão grave","Trailer boom","Sub bass","Riser contínuo","Whoosh ascendente","Whoosh reverso","Hit dramático","Tensão crescente","Final épico"];
 const churchNames=[];
 const christmasNames=[];
-const effectDefs=churchNames.slice(0,10).map(n=>["PAD CONTÍNUO",n]);
+const effectDefs=cinemaNames.map(n=>["PAD CONTÍNUO",n]);
 const effects=effectDefs.map(([category,name],i)=>({category,name,url:null,audio:null,volume:1,playing:false,osc:[],gain:null,sustained:true}));let effectTarget=-1,effectCtx=null;
 function createFader(value,onChange,label,track=null){const f=document.createElement("div");f.className="fader";f.addEventListener("click",ev=>ev.stopPropagation());const meter=document.createElement("i");meter.className="meter";const range=document.createElement("input");range.type="range";range.min="0";range.max="100";range.value=Math.round(value*100);range.setAttribute("aria-label",label);const read=document.createElement("span");const paint=()=>{read.textContent=range.value+"%";meter.style.setProperty("--level",range.value+"%")};range.oninput=()=>{paint();onChange(Number(range.value)/100)};paint();if(track)track.meter=level=>meter.style.setProperty("--level",Math.max(4,Math.min(100,level*100))+"%");f.append(meter,range,read);return f}
 function getEffectContext(){const C=window.AudioContext||window.webkitAudioContext;if(!C)throw Error("Web Audio não suportado");if(!effectCtx)effectCtx=new C();if(effectCtx.state==="suspended")effectCtx.resume();return effectCtx}
