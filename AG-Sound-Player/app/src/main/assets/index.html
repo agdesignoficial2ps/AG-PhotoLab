@@ -193,7 +193,7 @@ function playPlaylist(i){
 }
 $("playlistAdd").onclick=()=>$("playlistFiles").click();
 $("playlistFiles").onchange=e=>{
- [...e.target.files].forEach(file=>{if(!file.type.startsWith("audio/"))return;playlist.push({name:file.name.replace(/\\.[^.]+$/,""),file,url:URL.createObjectURL(file)})});
+ [...e.target.files].forEach(file=>{if(!file.type.startsWith("audio/"))return;playlist.push({name:file.name.replace(/\.[^.]+$/,""),file,url:URL.createObjectURL(file)})});
  renderPlaylist();e.target.value="";
 };
 $("playlistAuto").onclick=()=>{playlistAuto=!playlistAuto;if(playlistAuto&&playlist.length&&(!playlistAudio||playlistAudio.paused))playPlaylist(playlistCurrent>=0?playlistCurrent:0);syncPlaylistControls()};
