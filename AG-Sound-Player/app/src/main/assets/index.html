@@ -166,7 +166,7 @@ $("queueNext").onclick=()=>{let n=current+1;if(n>=tracks.length&&queueLoop)n=0;i
 let playlistShuffle=false,playlistBag=[],playlistWaveFrame=0;
 function playlistFormatTime(v){if(!Number.isFinite(v)||v<0)return "00:00";const m=Math.floor(v/60),sec=Math.floor(v%60);return String(m).padStart(2,"0")+":"+String(sec).padStart(2,"0")}
 function resetPlaylistBag(){playlistBag=playlist.map((_,i)=>i).filter(i=>i!==playlistCurrent);for(let i=playlistBag.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[playlistBag[i],playlistBag[j]]=[playlistBag[j],playlistBag[i]]}}
-function nextPlaylistIndex(){if(!playlist.length)return -1;if(playlistShuffle){if(!playlistBag.length)resetPlaylistBag();if(playlistBag.length)return playlistBag.shift();return playlist.length===1?playlistCurrent:-1}const n=playlistCurrent+1;return n<playlist.length?n:(playlistLoop?0:-1)}
+function nextPlaylistIndex(){if(!playlist.length)return -1;if(playlistShuffle){if(!playlistBag.length){if(!playlistLoop)return -1;resetPlaylistBag()}return playlistBag.length?playlistBag.shift():-1}const n=playlistCurrent+1;return n<playlist.length?n:(playlistLoop?0:-1)}
 function syncPlaylistControls(){
  $("playlistAuto").textContent=playlistAuto?"⏸ Reprodução automática: ON":"▶ Reprodução automática: OFF";$("playlistAuto").classList.toggle("primary",playlistAuto);
  $("playlistRepeat").textContent=playlistRepeat?"🔁 Repetir música: ON":"↻ Repetir música: OFF";$("playlistRepeat").classList.toggle("primary",playlistRepeat);
