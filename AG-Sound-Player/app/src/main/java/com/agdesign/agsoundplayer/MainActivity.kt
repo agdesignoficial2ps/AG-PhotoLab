@@ -9,11 +9,16 @@ import android.net.Uri
 import android.view.View
 import android.view.WindowManager
 import android.widget.Toast
+import android.util.Base64
 
 class MainActivity : Activity() {
     private lateinit var webView: WebView
     private var fileCallback: ValueCallback<Array<Uri>>? = null
     private val pickAudio = 1001
+    private val saveProjectRequest = 1002
+    private val openProjectRequest = 1003
+    private var pendingProjectBytes: ByteArray? = null
+    private var pendingProjectName: String = "Projeto.agsp"
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -34,6 +39,35 @@ class MainActivity : Activity() {
         webView.settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
         CookieManager.getInstance().setAcceptCookie(true)
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true)
+
+        webView.addJavascriptInterface(object {
+            @JavascriptInterface fun saveProjectFile(filename: String, encoded: String) {
+                try {
+                    pendingProjectBytes = Base64.decode(encoded, Base64.DEFAULT)
+                    pendingProjectName = if (filename.endsWith(".agsp")) filename else "$filename.agsp"
+                    runOnUiThread {
+                        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                            addCategory(Intent.CATEGORY_OPENABLE)
+                            type = "application/octet-stream"
+                            putExtra(Intent.EXTRA_TITLE, pendingProjectName)
+                        }
+                        startActivityForResult(intent, saveProjectRequest)
+                    }
+                } catch (e: Exception) {
+                    runOnUiThread { Toast.makeText(this@MainActivity, "Falha ao preparar projeto: " + e.localizedMessage, Toast.LENGTH_LONG).show() }
+                }
+            }
+            @JavascriptInterface fun openProjectFile() {
+                runOnUiThread {
+                    val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = "*/*"
+                        putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/octet-stream", "application/json"))
+                    }
+                    startActivityForResult(intent, openProjectRequest)
+                }
+            }
+        }, "AndroidProjectIO")
 
         webView.webChromeClient = object : WebChromeClient() {
             override fun onShowFileChooser(
@@ -83,6 +117,30 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Android API")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == saveProjectRequest) {
+            if (resultCode == RESULT_OK && data?.data != null) {
+                try {
+                    contentResolver.openOutputStream(data.data!!)?.use { it.write(pendingProjectBytes ?: ByteArray(0)) }
+                    Toast.makeText(this, "Projeto exportado para a pasta escolhida.", Toast.LENGTH_LONG).show()
+                } catch (e: Exception) {
+                    Toast.makeText(this, "Erro ao salvar projeto: " + e.localizedMessage, Toast.LENGTH_LONG).show()
+                }
+            }
+            pendingProjectBytes = null
+            return
+        }
+        if (requestCode == openProjectRequest) {
+            if (resultCode == RESULT_OK && data?.data != null) {
+                try {
+                    val bytes = contentResolver.openInputStream(data.data!!)?.use { it.readBytes() } ?: ByteArray(0)
+                    val encoded = Base64.encodeToString(bytes, Base64.NO_WRAP)
+                    webView.evaluateJavascript("window.onNativeProjectFile('" + encoded + "')", null)
+                } catch (e: Exception) {
+                    Toast.makeText(this, "Erro ao abrir projeto: " + e.localizedMessage, Toast.LENGTH_LONG).show()
+                }
+            }
+            return
+        }
         if (requestCode == pickAudio) {
             val results = if (resultCode == RESULT_OK && data != null) {
                 val clip = data.clipData
