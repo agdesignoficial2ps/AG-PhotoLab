@@ -163,7 +163,23 @@ master=p.master??.85;$("master").value=Math.round(master*100);$("masterLabel").t
 const valid=["current","midnight","deep","gray","graydark"];const theme=valid.includes(p.theme)?p.theme:"current";document.documentElement.dataset.theme=theme;$("themeSelect").value=theme;localStorage.setItem("agSoundTheme",theme);
 renderEffects();render();if(current>=0)selectTrack(current);else{$("current").textContent="Nenhum áudio selecionado";$("clock").textContent="00:00 / 00:00";$("progress").style.width="0%"}updateMaster();updateStatus();alert('Projeto "'+p.name+'" aberto com sucesso.');
 }catch(err){console.error(err);alert("Não foi possível abrir o projeto: "+(err.message||err))}};
-function extractYouTubeId(raw){try{const u=new URL(raw.trim());const host=u.hostname.toLowerCase().replace(/^www\\./,"");let id="";if(host==="youtu.be")id=u.pathname.split("/").filter(Boolean)[0]||"";else if(["youtube.com","m.youtube.com","music.youtube.com","youtube-nocookie.com"].includes(host)){if(u.pathname==="/watch")id=u.searchParams.get("v")||"";else{const m=u.pathname.match(/^\\/(?:embed|shorts|live)\\/([A-Za-z0-9_-]{11})(?:\\b|$)/);id=m?m[1]:""}}return /^[A-Za-z0-9_-]{11}$/.test(id)?id:""}catch(_){return ""}}
+function extractYouTubeId(raw){
+ try{
+  const u=new URL(raw.trim());
+  let host=u.hostname.toLowerCase();
+  if(host.startsWith("www."))host=host.slice(4);
+  let id="";
+  if(host==="youtu.be")id=u.pathname.split("/").filter(Boolean)[0]||"";
+  else if(["youtube.com","m.youtube.com","music.youtube.com","youtube-nocookie.com"].includes(host)){
+   if(u.pathname==="/watch")id=u.searchParams.get("v")||"";
+   else{
+    const parts=u.pathname.split("/").filter(Boolean);
+    if(["embed","shorts","live"].includes(parts[0]))id=parts[1]||"";
+   }
+  }
+  return /^[A-Za-z0-9_-]{11}$/.test(id)?id:"";
+ }catch(_){return ""}
+}
 $("youtubeLoad").onclick=()=>{const id=extractYouTubeId($("youtubeUrl").value);const msg=$("youtubeMessage");if(!id){msg.textContent="Link inválido. Use um link de vídeo do YouTube (não playlist ou link de canal).";$("youtubeFrameWrap").hidden=true;$("youtubeFrame").src="about:blank";return}const frame=$("youtubeFrame");frame.src="https://www.youtube-nocookie.com/embed/"+id+"?playsinline=1&rel=0";$("youtubeFrameWrap").hidden=false;msg.textContent="Vídeo carregado. A reprodução acontece no player oficial do YouTube e pode exibir anúncios."};
 $("youtubeUrl").addEventListener("keydown",e=>{if(e.key==="Enter")$("youtubeLoad").click()});
 render();updateStatus();renderEffects();$("themeSelect").onchange=e=>{document.documentElement.dataset.theme=e.target.value;localStorage.setItem("agSoundTheme",e.target.value)};const validThemes=["current","midnight","deep","gray","graydark"];let savedTheme="current";try{const stored=localStorage.getItem("agSoundTheme");if(validThemes.includes(stored))savedTheme=stored}catch(_){}document.documentElement.dataset.theme=savedTheme;$("themeSelect").value=savedTheme;setInterval(renderSideTracks,500);setInterval(updateMeters,50);drawMainWave();
