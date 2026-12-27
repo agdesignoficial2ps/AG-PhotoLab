@@ -3,6 +3,7 @@ package com.agdesign.agsoundplayer
 import android.app.Activity
 import android.os.Bundle
 import android.webkit.*
+import android.webkit.CookieManager
 import android.content.Intent
 import android.net.Uri
 import android.view.View
@@ -23,6 +24,10 @@ class MainActivity : Activity() {
         webView.settings.allowFileAccess = true
         webView.settings.allowContentAccess = true
         webView.settings.mediaPlaybackRequiresUserGesture = true
+        webView.settings.loadsImagesAutomatically = true
+        webView.settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+        CookieManager.getInstance().setAcceptCookie(true)
+        CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true)
         webView.webChromeClient = object : WebChromeClient() {
             override fun onShowFileChooser(view: WebView?, callback: ValueCallback<Array<Uri>>?, params: FileChooserParams?): Boolean {
                 fileCallback?.onReceiveValue(null)
