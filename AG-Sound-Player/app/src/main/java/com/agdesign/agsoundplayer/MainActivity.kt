@@ -22,6 +22,8 @@ class MainActivity : Activity() {
 
         webView = WebView(this)
         webView.settings.javaScriptEnabled = true
+        // Use a secure HTTPS base origin instead of file:// so embedded YouTube can receive a valid Referer.
+        webView.settings.userAgentString = WebSettings.getDefaultUserAgent(this)
         webView.settings.domStorageEnabled = true
         webView.settings.allowFileAccess = true
         webView.settings.allowContentAccess = true
@@ -66,7 +68,14 @@ class MainActivity : Activity() {
 
         webView.webViewClient = WebViewClient()
         setContentView(webView)
-        webView.loadUrl("file:///android_asset/index.html")
+        val page = assets.open("index.html").bufferedReader(Charsets.UTF_8).use { it.readText() }
+        webView.loadDataWithBaseURL(
+            "https://agdesignoficial2ps.github.io/AG-Sound-Player/",
+            page,
+            "text/html",
+            "UTF-8",
+            null
+        )
     }
 
     @Deprecated("Deprecated in Android API")
