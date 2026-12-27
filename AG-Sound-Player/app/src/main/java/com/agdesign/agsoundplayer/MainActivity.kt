@@ -27,7 +27,9 @@ class MainActivity : Activity() {
         webView.settings.domStorageEnabled = true
         webView.settings.allowFileAccess = true
         webView.settings.allowContentAccess = true
-        webView.settings.mediaPlaybackRequiresUserGesture = true
+        // Permite que a próxima faixa comece sem novo toque quando o evento 'ended' avança a playlist.
+        // O usuário ainda inicia a reprodução normalmente pelo botão do player.
+        webView.settings.mediaPlaybackRequiresUserGesture = false
         webView.settings.loadsImagesAutomatically = true
         webView.settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
         CookieManager.getInstance().setAcceptCookie(true)
